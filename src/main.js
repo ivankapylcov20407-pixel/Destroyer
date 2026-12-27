@@ -162,7 +162,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { zoomFov, spreadOffset, findPath, shotgunPelletDamage, shotgunPattern } from './combat-utils.js';
-import { sound, unlockAudio, setVolume, setMusicVolume, setSfxVolume, setStepsVolume, setShotsVolume, setJet, setListener, suspendAudio, resumeAudio, footstep, setFootstepLevels, setHearing, startMenuMusic, stopMenuMusic } from './sound.js';
+import { sound, unlockAudio, setVolume, setMusicVolume, setSfxVolume, setStepsVolume, setShotsVolume, setJet, setListener, suspendAudio, resumeAudio, footstep, setFootstepLevels, setHearing, startMenuMusic, stopMenuMusic, startBattleMusic, stopBattleMusic } from './sound.js';
 import { createEffects } from './effects.js';
 import { createMedkits, createBoostPickup } from './pickups.js';
 import { createHealFx, createSpeedFx } from './heal-fx.js';
@@ -1405,8 +1405,9 @@ const weapons = [
   { name: 'SR-1 // СНАЙПЕРСКАЯ', info: '200 / 300 ур. · зум ×2 · 52.5 м', damage: 200, headDamage: 300, rate: 1075, capacity: 10 },
   {
     name: 'ДУАЛ-БЛАСТЕРЫ // ФЛЭЙР',
-    info: '34.5 / 69 ур. · два бластера',
-    damage: 34.5,
+    info: '60 / 100 ур. · два бластера',
+    damage: 60,
+    headDamage: 100,
     rate: 150,
     capacity: 40,
   },
@@ -1500,7 +1501,7 @@ let lastKilledPos = null;
 let lastDamageAt = -1e9;
 const HEAL_COMBAT_DELAY_MS = 1500;
 const playerMaxHp = () => {
-  const base = (hero === 'bibi' || hero === 'tesak' || hero === 'mortis' || hero === 'barrel' ? 350 : PLAYER_MAX_HP) + (hero === 'pulse' ? pulseBonusMaxHp : 0);
+  const base = (hero === 'bibi' || hero === 'tesak' || hero === 'mortis' || hero === 'barrel' || hero === 'dinoded' ? 350 : PLAYER_MAX_HP) + (hero === 'pulse' ? pulseBonusMaxHp : 0);
   const sdMul = gameMode === 'showdown' ? (showdownMode?.getStatMultipliers?.(localUid())?.hpMul || 1) : 1;
   return Math.round(base * sdMul);
 };
@@ -2786,14 +2787,14 @@ function activateUltimate() {
     updateAbilityHud();
     return true;
   }
-  // Gift Steal: pressing X while carrying a gift arms 12 m Ult Throw (hold LMB to aim, release to throw)!
+  // Gift Steal: pressing X while carrying a gift arms 18 m Ult Throw (hold LMB to aim, release to throw)!
   if (gameMode === 'giftsteal' && giftMode.localHasGift()) {
     if (!ultCharge.ready) {
-      notify('УЛЬТА НЕ ЗАРЯЖЕНА ДЛЯ ДАЛЬНЕГО БРОСКА ПОДАРКА (12 М)');
+      notify('УЛЬТА НЕ ЗАРЯЖЕНА ДЛЯ ДАЛЬНЕГО БРОСКА ПОДАРКА (18 М)');
       return false;
     }
     const armed = giftMode.armUltThrow();
-    notify(armed ? '🎁 СУПЕРБРОСОК (12 М) ГОТОВ · ЗАЖМИТЕ ЛКМ И ПРИЦЕЛЬТЕСЬ!' : '🎁 ОБЫЧНЫЙ БРОСОК (3 М)');
+    notify(armed ? '🎁 СУПЕРБРОСОК (18 М) ГОТОВ · ЗАЖМИТЕ ЛКМ И ПРИЦЕЛЬТЕСЬ!' : '🎁 ОБЫЧНЫЙ БРОСОК (4.5 М)');
     updateAbilityHud();
     return true;
   }
@@ -3288,10 +3289,10 @@ function tickAbilities(dt) {
     } else if (gameMode === 'giftsteal' && giftMode.localHasGift() && aliveNow) {
       bastionOrbPrompt.style.display = 'block';
       bastionOrbPrompt.textContent = giftMode.isUltArmed()
-        ? '🎁 СУПЕРБРОСОК (12 М) ГОТОВ · ЗАЖМИТЕ ЛКМ, ПРИЦЕЛЬТЕСЬ И ОТПУСТИТЕ!'
+        ? '🎁 СУПЕРБРОСОК (18 М) ГОТОВ · ЗАЖМИТЕ ЛКМ, ПРИЦЕЛЬТЕСЬ И ОТПУСТИТЕ!'
         : ultCharge.ready
-          ? '🎁 ПОДАРОК В РУКАХ (СКОР. ×0.6) · ЗАЖМИТЕ ЛКМ (3 М) · [X] СУПЕРБРОСОК (12 М) ГОТОВ!'
-          : '🎁 ПОДАРОК В РУКАХ (СКОР. ×0.6) · ЗАЖМИТЕ ЛКМ ДЛЯ ПРИЦЕЛА (3 М)';
+          ? '🎁 ПОДАРОК В РУКАХ (СКОР. ×0.6) · ЗАЖМИТЕ ЛКМ (4.5 М) · [X] СУПЕРБРОСОК (18 М) ГОТОВ!'
+          : '🎁 ПОДАРОК В РУКАХ (СКОР. ×0.6) · ЗАЖМИТЕ ЛКМ ДЛЯ ПРИЦЕЛА (4.5 М)';
     } else if (spawnInvuln > 0 && aliveNow) {
       bastionOrbPrompt.style.display = 'block';
       bastionOrbPrompt.textContent = `ЖЁЛТЫЙ ЩИТ НЕУЯЗВИМОСТИ · ${spawnInvuln.toFixed(1)} С`;
@@ -3856,10 +3857,12 @@ function destroyWallsAt(pos, radius, broadcast = false) {
     const halfL = gameMode === 'gemgrab' ? GEM_HALF_L : gameMode === 'bounty' ? BOUNTY_HALF_L : gameMode === 'destraball' ? BALL_HALF_L : gameMode === 'hotzone' ? HZ_HALF_L : gameMode === 'volley' ? VOLLEY_HALF_L : gameMode === 'giftsteal' ? GIFT_HALF_L : 44;
     broken = wallDestroyer.destroyInRadius(pos, radius, {
       colliders,
+      extraColliders: gameMode === 'destraball' ? destraballMode.getObstacleColliders() : null,
       solids,
       gameMode,
       halfW,
       halfL,
+      destroyWhole: gameMode === 'destraball',
       onChanged: () => {
         visibility = makeVisibilityQuery(solids);
         noBarrierQuery = null;
@@ -4731,6 +4734,7 @@ function returnToNetworkLobby(fromNet = false) {
     if (el) el.style.display = 'none';
   }
   deathEl.style.display = 'none';
+  stopBattleMusic();
   if (isNet) {
     if (!fromNet && activeNet) activeNet.send({ t: 'returnLobby' });
     const introEl = document.querySelector('#intro');
@@ -4902,7 +4906,7 @@ const showdownMode = createShowdownMode({
   },
   onCubePicked: (uid, newCount) => {
     if (uid === localUid()) {
-      const base = (hero === 'bibi' || hero === 'tesak' || hero === 'mortis' || hero === 'barrel' ? 350 : PLAYER_MAX_HP) + (hero === 'pulse' ? pulseBonusMaxHp : 0);
+      const base = (hero === 'bibi' || hero === 'tesak' || hero === 'mortis' || hero === 'barrel' || hero === 'dinoded' ? 350 : PLAYER_MAX_HP) + (hero === 'pulse' ? pulseBonusMaxHp : 0);
       const bonusHp = Math.round(base * SD_CUBE_BONUS);
       hp = Math.min(playerMaxHp(), hp + bonusHp);
       updateHp();
@@ -5964,6 +5968,7 @@ function notify(text) {
 function endGame(win, reason, fromNet, customText = null) {
   if (ended) return;
   ended = true;
+  stopBattleMusic();
   restoreSdSpectatedVisual();
   const specHudEnd = document.querySelector('#spectatorHud');
   if (specHudEnd) specHudEnd.style.display = 'none';
@@ -6738,7 +6743,7 @@ function shoot(burstStep = false) {
     return;
   }
   const isMovingShot = playerMoving || !onGround || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD;
-  if(selected===7||selected===8){if(selected===7)ammo[7]--;stats.shots++;playerSound(selected===7?'lmg':'knife',selected===7?34:4);recoil=selected===7?.072:0;if(selected===8)knifeSwing=.42;const lmgSpread=selected===7&&isMovingShot?.026*lastSpreadScale:0;const hit=expansion.fire(selected,lmgSpread);const bDir=camera.getWorldDirection(new THREE.Vector3());damageBushesSeg(camera.position,camera.position.clone().addScaledVector(bDir,selected===8?3.2:65),weapons[selected].damage);if(selected===8){if(hit.hitBody)sound('knifeHitBody');else if(hit.hitWall)sound('knifeHitWall');}if(hit.hit){stats.hits++;sound(hit.killed?'kill':'hitmark');}if(selected===7)applyAimKick(.0144);if(selected===7&&ammo[7]===0)startReload();updateObjectives();updateWeapon();return; }
+  if(selected===7||selected===8){if(selected===7)ammo[7]--;stats.shots++;playerSound(selected===7?'lmg':'knife',selected===7?34:4);recoil=selected===7?.072:0;if(selected===8)knifeSwing=.42;const lmgSpread=selected===7&&isMovingShot?.026*lastSpreadScale:0;const hit=expansion.fire(selected,lmgSpread);const bDir=camera.getWorldDirection(new THREE.Vector3());damageBushesSeg(camera.position,camera.position.clone().addScaledVector(bDir,selected===8?3.2:65),weapons[selected].damage);if(hit.hit){stats.hits++;sound(hit.killed?'kill':'hitmark');}if(selected===7)applyAimKick(.0144);if(selected===7&&ammo[7]===0)startReload();updateObjectives();updateWeapon();return; }
   ammo[selected]--;
   stats.shots++;
   const crossEl = document.querySelector('#cross');
@@ -7359,7 +7364,7 @@ document.addEventListener('mouseup', (e) => {
       if (gRes?.ultUsed && ultCharge.ready) {
         ultCharge.consume();
         updateAbilityHud();
-        notify('🎁 СУПЕРБРОСОК ПОДАРКА (12 М)!');
+        notify('🎁 СУПЕРБРОСОК ПОДАРКА (18 М)!');
       }
     }
     if (brockAgent.isUltAiming()) {
@@ -8010,7 +8015,7 @@ for (const modeBtn of document.querySelectorAll('.mode-btn'))
         : selectedMode === 'volley'
         ? 'Волей-бой 3×3! Коснитесь мяча в центре, чтобы подать его на половину врага (полёт 8 с, −5% каждый удар). Встаньте в подсвеченный круг радиусом 7 м на своей половине, чтобы отбить мяч! Можно заходить на чужую сторону. Матч до 3 очков или 6 минут!'
         : selectedMode === 'giftsteal'
-        ? 'Кража подарков 3×3! Украдите вражеский подарок с базы соперника и донесите на свою базу (+1 очко). Подарок несёте в руках (скорость ×0.6), оружие и Q/E недоступны. Зажмите ЛКМ для прицела и отпустите (3 м), а ульта [X] даёт бросок на 12 м! Со своим подарком взаимодействовать нельзя. До 3 подарков или 6 минут!'
+        ? 'Кража подарков 3×3! Украдите вражеский подарок с базы соперника и донесите на свою базу (+1 очко). Подарок несёте в руках (скорость ×0.6), оружие и Q/E недоступны. Зажмите ЛКМ для прицела и отпустите (4.5 м), а ульта [X] даёт бросок на 18 м! Со своим подарком взаимодействовать нельзя. До 3 подарков или 6 минут!'
         : selectedMode === 'showdown'
         ? 'Столкновение (Battle Royale до 10 бойцов, каждый сам за себя)! Возрождения нет — после смерти можно наблюдать за оставшимися игроками от 1-го лица (ЛКМ — переключить). Через 20 с квадрат яда (50 урона/с) сужается к центру за 6 минут. Ломайте ящики с молнией (500 HP, 70% спавн) ради банок (+10% от базовых HP, урона и хила за каждую)!'
         : selectedMode === 'destraball'
@@ -8031,9 +8036,10 @@ function clearAllBots() {
   if (botsEl) botsEl.textContent = '0';
 }
 function tryStartIntroMusic() {
-  if (started || ended) return;
+  if (ended) return;
   unlockAudio();
-  startMenuMusic();
+  if (started) startBattleMusic();
+  else startMenuMusic();
 }
 window.addEventListener('pointerdown', tryStartIntroMusic, { passive: true });
 window.addEventListener('keydown', tryStartIntroMusic, { passive: true });
@@ -8165,6 +8171,7 @@ function startSoloMatch() {
   heroPreview = null;
   unlockAudio();
   stopMenuMusic();
+  startBattleMusic();
   started = true;
   syncReturnLobbyButtons();
   updateWeapon();
@@ -8425,7 +8432,10 @@ const bindAudioPair = (menuEl, pauseEl, previewFn) => {
     if (previewFn) pauseEl.onchange = () => { unlockAudio(); previewFn(); };
   }
 };
-bindAudioPair(menuMusicVolInput, pauseMusicVolInput, () => { if (!started && !ended) startMenuMusic(); });
+bindAudioPair(menuMusicVolInput, pauseMusicVolInput, () => {
+  if (started && !ended) startBattleMusic();
+  else if (!ended) startMenuMusic();
+});
 bindAudioPair(menuSfxVolInput, pauseSfxVolInput, () => sound('gemPickup'));
 bindAudioPair(menuStepsVolInput, pauseStepsVolInput, () => footstep('hard', null, 1, false));
 bindAudioPair(menuShotsVolInput, pauseShotsVolInput, () => sound('pistol'));
@@ -11920,7 +11930,9 @@ function beginMatch(startData = null) {
   syncScoreboardRoster();
   heroPreview?.dispose();
   heroPreview = null;
+  unlockAudio();
   stopMenuMusic();
+  startBattleMusic();
   started = true;
   syncReturnLobbyButtons();
   updateWeapon();

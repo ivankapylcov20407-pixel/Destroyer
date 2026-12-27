@@ -177,8 +177,8 @@ export function createEffects(scene) {
     flash(p, 0xffffff, 2.6, 0.22);
   }
 
-  // ── Pooled Voxel Multi-Cube Shatter Animation (1 InstancedMesh of 1800 crisp solid cubes = 1 draw call!) ──
-  const MAX_CUBES = 1800;
+  // ── Pooled Voxel Multi-Cube Shatter Animation (1 InstancedMesh of 420 crisp solid cubes, hidden when idle!) ──
+  const MAX_CUBES = 420;
   const cubeGeo = new THREE.BoxGeometry(1, 1, 1);
   const cubeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, metalness: 0.05 });
   const cubeMesh = new THREE.InstancedMesh(cubeGeo, cubeMat, MAX_CUBES);
@@ -186,7 +186,8 @@ export function createEffects(scene) {
   cubeMesh.userData.keepInAllModes = true;
   cubeMesh.frustumCulled = false;
   cubeMesh.raycast = () => {};
-  cubeMesh.receiveShadow = true;
+  cubeMesh.receiveShadow = false;
+  cubeMesh.visible = false;
   scene.add(cubeMesh);
 
   const _dObj = new THREE.Object3D();
@@ -200,17 +201,18 @@ export function createEffects(scene) {
   if (cubeMesh.instanceColor) cubeMesh.instanceColor.needsUpdate = true;
 
   const cubePool = Array.from({ length: MAX_CUBES }, () => ({
-    life: 0, max: 1, fadeDur: 0.55, grav: 18.5, bounce: 0.38,
+    life: 0, max: 1, fadeDur: 0.45, grav: 18.5, bounce: 0.38,
     x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0,
     rx: 0, ry: 0, rz: 0, avx: 0, avy: 0, avz: 0, size: 0.28,
   }));
-  let cubeHead = 0, cubesDirty = false;
+  let cubeHead = 0, cubesDirty = false, activeCubes = 0;
 
-  function spawnVoxelCube({ x, y, z, vx, vy, vz, size, colorHex, hslShift = 0, life = 1.9, grav = 18.5, bounce = 0.38 }) {
+  function spawnVoxelCube({ x, y, z, vx, vy, vz, size, colorHex, hslShift = 0, life = 1.25, grav = 18.5, bounce = 0.38 }) {
     cubeMesh.visible = true;
     const idx = cubeHead;
     cubeHead = (cubeHead + 1) % MAX_CUBES;
     const it = cubePool[idx];
+    if (it.life <= 0) activeCubes++;
     it.x = x; it.y = Math.max(size * 0.5, y); it.z = z;
     it.vx = vx; it.vy = vy; it.vz = vz;
     it.rx = Math.random() * Math.PI * 2;
@@ -223,7 +225,7 @@ export function createEffects(scene) {
     it.grav = grav;
     it.bounce = bounce;
     it.life = it.max = life;
-    it.fadeDur = Math.min(0.65, life * 0.35);
+    it.fadeDur = Math.min(0.45, life * 0.35);
     _dCol.setHex(colorHex);
     if (hslShift) {
       const hsl = {};
@@ -234,17 +236,17 @@ export function createEffects(scene) {
     cubesDirty = true;
   }
 
-  // Shatters a wall block into a full 3D voxel lattice of dozens of small solid cubes that scatter, bounce, and disappear!
+  // Shatters a wall block into a lightweight 3D voxel burst of solid cubes that scatter, bounce, and disappear!
   function shatterWall(p, size = [1.5, 2.4, 1.5], colorHex = 0xb87648) {
     if (!p) return;
     const w = Math.max(0.6, Array.isArray(size) ? (size[0] || 1.4) : 1.4);
     const h = Math.max(0.8, Array.isArray(size) ? (size[1] || 2.2) : 2.2);
     const d = Math.max(0.6, Array.isArray(size) ? (size[2] || 1.4) : 1.4);
-    const nx = Math.max(2, Math.min(4, Math.round(w / 0.42)));
-    const ny = Math.max(3, Math.min(5, Math.round(h / 0.46)));
-    const nz = Math.max(2, Math.min(4, Math.round(d / 0.42)));
+    const nx = 2;
+    const ny = Math.max(2, Math.min(3, Math.round(h / 0.85)));
+    const nz = 2;
     const cellW = w / nx, cellH = h / ny, cellD = d / nz;
-    const baseCube = Math.max(0.24, Math.min(0.40, Math.min(cellW, cellH, cellD) * 0.90));
+    const baseCube = Math.max(0.32, Math.min(0.52, Math.min(cellW, cellH, cellD) * 0.85));
     const baseY = Math.max(0, p.y - h * 0.5);
 
     for (let iy = 0; iy < ny; iy++) {
@@ -254,11 +256,11 @@ export function createEffects(scene) {
           const oy = (iy + 0.5) * cellH;
           const oz = (iz + 0.5 - nz * 0.5) * cellD + (Math.random() - 0.5) * cellD * 0.18;
           const radLen = Math.hypot(ox, oz) || 0.25;
-          const outSpd = 2.0 + Math.random() * 5.2 + (iy / ny) * 1.8;
+          const outSpd = 2.0 + Math.random() * 4.8 + (iy / ny) * 1.6;
           const ang = Math.atan2(oz, ox) + (Math.random() - 0.5) * 0.65;
           const vx = Math.cos(ang) * outSpd + (ox / radLen) * 1.2;
           const vz = Math.sin(ang) * outSpd + (oz / radLen) * 1.2;
-          const vy = 2.2 + (iy / ny) * 4.4 + Math.random() * 3.4;
+          const vy = 2.2 + (iy / ny) * 4.0 + Math.random() * 3.0;
           spawnVoxelCube({
             x: p.x + ox,
             y: baseY + oy,
@@ -267,7 +269,7 @@ export function createEffects(scene) {
             size: baseCube * (0.82 + Math.random() * 0.34),
             colorHex: colorHex || 0xb87648,
             hslShift: (Math.random() - 0.5) * 0.18 + (iy === ny - 1 ? 0.06 : 0),
-            life: 1.55 + Math.random() * 0.85,
+            life: 0.9 + Math.random() * 0.5,
             grav: 18.5,
             bounce: 0.36,
           });
@@ -275,7 +277,7 @@ export function createEffects(scene) {
       }
     }
     if (cubeMesh.instanceColor) cubeMesh.instanceColor.needsUpdate = true;
-    flash(new THREE.Vector3(p.x, Math.max(0.5, p.y), p.z), colorHex || 0xd49a6a, Math.max(2.0, Math.min(3.8, (w + d) * 0.72)), 0.26);
+    flash(new THREE.Vector3(p.x, Math.max(0.5, p.y), p.z), colorHex || 0xd49a6a, Math.max(2.0, Math.min(3.8, (w + d) * 0.72)), 0.24);
   }
 
   // Shatters a bush into a 3x3x3 = 27-voxel burst of small foliage cubes that tumble, bounce, and vanish over time!
@@ -359,54 +361,58 @@ export function createEffects(scene) {
       s.scale.setScalar(u.size * (1 + k * 0.7));
       s.material.opacity = 1 - k;
     }
-    // Update pooled voxel cubes (walls & bushes crumbling into dozens of bouncing cubes that shrink away!)
-    let cChanged = cubesDirty;
-    cubesDirty = false;
-    for (let i = 0; i < MAX_CUBES; i++) {
-      const it = cubePool[i];
-      if (it.life <= 0) continue;
-      cChanged = true;
-      it.life -= dt;
-      if (it.life <= 0) {
-        cubeMesh.setMatrixAt(i, _zeroMat);
-        continue;
-      }
-      it.vy -= it.grav * dt;
-      it.x += it.vx * dt;
-      it.y += it.vy * dt;
-      it.z += it.vz * dt;
-      const k = it.life < it.fadeDur ? Math.max(0, it.life / it.fadeDur) : 1;
-      const curSize = it.size * k;
-      const floorY = curSize * 0.5;
-      if (it.y < floorY) {
-        it.y = floorY;
-        if (Math.abs(it.vy) > 1.0) {
-          it.vy *= -it.bounce;
-          it.vx *= 0.62;
-          it.vz *= 0.62;
-          it.avx *= 0.62;
-          it.avy *= 0.62;
-          it.avz *= 0.62;
-        } else {
-          it.vy = 0;
-          const fric = Math.exp(-8 * dt);
-          it.vx *= fric;
-          it.vz *= fric;
-          it.avx *= fric;
-          it.avy *= fric;
-          it.avz *= fric;
+    // Update pooled voxel cubes (skip completely and hide InstancedMesh when idle!)
+    if (activeCubes > 0 || cubesDirty) {
+      let cChanged = cubesDirty;
+      cubesDirty = false;
+      for (let i = 0; i < MAX_CUBES; i++) {
+        const it = cubePool[i];
+        if (it.life <= 0) continue;
+        cChanged = true;
+        it.life -= dt;
+        if (it.life <= 0) {
+          activeCubes = Math.max(0, activeCubes - 1);
+          cubeMesh.setMatrixAt(i, _zeroMat);
+          continue;
         }
+        it.vy -= it.grav * dt;
+        it.x += it.vx * dt;
+        it.y += it.vy * dt;
+        it.z += it.vz * dt;
+        const k = it.life < it.fadeDur ? Math.max(0, it.life / it.fadeDur) : 1;
+        const curSize = it.size * k;
+        const floorY = curSize * 0.5;
+        if (it.y < floorY) {
+          it.y = floorY;
+          if (Math.abs(it.vy) > 1.0) {
+            it.vy *= -it.bounce;
+            it.vx *= 0.62;
+            it.vz *= 0.62;
+            it.avx *= 0.62;
+            it.avy *= 0.62;
+            it.avz *= 0.62;
+          } else {
+            it.vy = 0;
+            const fric = Math.exp(-8 * dt);
+            it.vx *= fric;
+            it.vz *= fric;
+            it.avx *= fric;
+            it.avy *= fric;
+            it.avz *= fric;
+          }
+        }
+        it.rx += it.avx * dt;
+        it.ry += it.avy * dt;
+        it.rz += it.avz * dt;
+        _dObj.position.set(it.x, it.y, it.z);
+        _dObj.rotation.set(it.rx, it.ry, it.rz);
+        _dObj.scale.setScalar(curSize);
+        _dObj.updateMatrix();
+        cubeMesh.setMatrixAt(i, _dObj.matrix);
       }
-      it.rx += it.avx * dt;
-      it.ry += it.avy * dt;
-      it.rz += it.avz * dt;
-      _dObj.position.set(it.x, it.y, it.z);
-      _dObj.rotation.set(it.rx, it.ry, it.rz);
-      _dObj.scale.setScalar(curSize);
-      _dObj.updateMatrix();
-      cubeMesh.setMatrixAt(i, _dObj.matrix);
+      if (cChanged) cubeMesh.instanceMatrix.needsUpdate = true;
+      if (activeCubes <= 0) cubeMesh.visible = false;
     }
-    if (cChanged) cubeMesh.instanceMatrix.needsUpdate = true;
 
     return live;
   }
