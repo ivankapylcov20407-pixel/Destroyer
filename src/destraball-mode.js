@@ -2484,6 +2484,7 @@ export function createDestraballMode(o) {
     damageBushesInRadius,
     receiveBushDamage,
     getMapFeatures,
+    getObstacleColliders: () => obstacleColliders,
     getNetState,
     applyNetState,
     localHasBall: () => active && ball.carrierUid === localUid(),

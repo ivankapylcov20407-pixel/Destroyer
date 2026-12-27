@@ -122,7 +122,7 @@ export const HUD_HTML = `<div id="hud">
             <div class="mode-picker" role="tablist" aria-label="Выбор режима игры">
               <button type="button" class="mode-btn hz-mode" data-mode="hotzone"><b>🎯 ЗАХВАТ ЗОНЫ</b><small>2 ЗОНЫ ПО 50% · 2 карты · +1% / 2 с · до 100%</small></button>
               <button type="button" class="mode-btn volley-mode" data-mode="volley"><b>🏐 ВОЛЕЙ-БОЙ</b><small>Мяч 8 с (−5% за удар) · Круг 7 м · До 3 очков / 6 мин</small></button>
-              <button type="button" class="mode-btn gift-mode" data-mode="giftsteal"><b>🎁 КРАЖА ПОДАРКОВ</b><small>Укради подарок врага · ЛКМ 3 м / X 12 м · До 3 / 6 мин</small></button>
+              <button type="button" class="mode-btn gift-mode" data-mode="giftsteal"><b>🎁 КРАЖА ПОДАРКОВ</b><small>Укради подарок врага · ЛКМ 4.5 м / X 18 м · До 3 / 6 мин</small></button>
               <button type="button" class="mode-btn sd-mode active" data-mode="showdown"><b>💀 СТОЛКНОВЕНИЕ</b><small>10 бойцов · Каждый за себя · Яд + Банки усиления</small></button>
               <button type="button" class="mode-btn ball-mode" data-mode="destraball"><b>⚽ DESTRABALL</b><small>СТАДИОН · До 3 голов · ЛКМ удар / X ×3 · 7 мин</small></button>
               <button type="button" class="mode-btn gem-mode" data-mode="gemgrab"><b>💎 ЗАХВАТ КРИСТАЛЛОВ</b><small>РОКОВАЯ ШАХТА · 10+ кристаллов · удержать 26 с</small></button>

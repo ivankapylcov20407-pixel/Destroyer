@@ -6,7 +6,7 @@ let hearingLevel=1,lastRoute=null;
 export function setHearing(v){hearingLevel=Math.max(0,Math.min(1,Number(v)||0));if(gameplayBus)gameplayBus.gain.value=hearingLevel;}
 const buffers = new Map();
 const synth = new Map();
-const files = { pistol: 'pistol.wav', rifle: 'rifle.wav', sniper: 'sniper.wav', hit: 'hit.wav', shotgun:'shotgun.wav',lmg:'lmg.wav',scan:'scan.wav',flashbang:'flashbang.wav' };
+const files = { pistol: 'pistol.wav', rifle: 'rifle.wav', sniper: 'sniper.wav', hit: 'hit.wav', shotgun:'shotgun.wav',knife:'knife.wav',lmg:'lmg.wav',scan:'scan.wav',flashbang:'flashbang.wav' };
 for (const surface of ['grass', 'hard', 'metal'])
   for (let i = 1; i <= 6; i++) files[`step-${surface}-${i}`] = `step-${surface}-${i}.wav`;
 let ownStepLevel = 0.8, worldStepLevel = 1, stepVoices = 0;
@@ -121,6 +121,7 @@ let master = 1,
   shotsVolume = 1,
   voices = 0;
 const MENU_MUSIC_BASE_GAIN = 0.24;
+const BATTLE_MUSIC_BASE_GAIN = 0.18;
 const SHOT_SOUNDS = new Set([
   'pistol',
   'deagle',
@@ -158,11 +159,17 @@ export function setVolume(v) {
 
 export function setMusicVolume(v) {
   musicVolume = Math.max(0, Math.min(1.5, Number(v) || 0));
-  if (menuMusicNode && context) {
-    const t = context.currentTime;
+  if (!context) return;
+  const t = context.currentTime;
+  if (menuMusicNode) {
     const target = musicVolume <= 0 ? 0.0001 : MENU_MUSIC_BASE_GAIN * musicVolume;
     menuMusicNode.g.gain.cancelScheduledValues(t);
     menuMusicNode.g.gain.setTargetAtTime(target, t, 0.03);
+  }
+  if (battleMusicNode) {
+    const target = musicVolume <= 0 ? 0.0001 : BATTLE_MUSIC_BASE_GAIN * musicVolume;
+    battleMusicNode.g.gain.cancelScheduledValues(t);
+    battleMusicNode.g.gain.setTargetAtTime(target, t, 0.03);
   }
 }
 
@@ -980,5 +987,172 @@ export function stopMenuMusic() {
     g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
     g.gain.linearRampToValueAtTime(0.0001, t + 0.55);
     src.stop(t + 0.6);
+  } catch {}
+}
+
+// High-energy 140 BPM Arena-Trap battle music for all matches (brass/synth fanfare lead + 808 bass + trap hi-hat rolls).
+let battleMusicNode = null;
+let battleMusicBuffer = null;
+
+function buildBattleMusicBuffer() {
+  if (battleMusicBuffer) return battleMusicBuffer;
+  const sr = context.sampleRate;
+  const bpm = 140;
+  const beat = 60 / bpm; // ~0.42857 s
+  const beatsTotal = 32; // 8 bars seamless loop (~13.71 s)
+  const dur = beat * beatsTotal;
+  const len = Math.floor(sr * dur);
+  const buf = context.createBuffer(2, len, sr);
+  const L = buf.getChannelData(0);
+  const R = buf.getChannelData(1);
+
+  // D minor arena-trap progression across 8 bars: Dm - Bb - C - A7 | Dm - Bb - Gm - A7
+  const bassRoots = [73.42, 58.27, 65.41, 55.00, 73.42, 58.27, 49.00, 55.00];
+  const stabChords = [
+    [293.66, 349.23, 440.00], // Dm
+    [233.08, 293.66, 349.23], // Bb
+    [261.63, 329.63, 392.00], // C
+    [220.00, 277.18, 329.63], // A
+    [293.66, 349.23, 440.00], // Dm
+    [233.08, 293.66, 349.23], // Bb
+    [196.00, 233.08, 293.66], // Gm
+    [220.00, 277.18, 329.63], // A
+  ];
+  // Heroic staccato brass/synth hook (eighth-note grid: 8 steps per bar, 0 = rest)
+  const leadNotes = [
+    // Bars 1-4 (A-section fanfare)
+    587.33, 0, 698.46, 880.00, 0, 783.99, 698.46, 587.33,
+    466.16, 0, 587.33, 698.46, 0, 659.25, 587.33, 466.16,
+    523.25, 0, 659.25, 783.99, 0, 698.46, 659.25, 523.25,
+    440.00, 554.37, 659.25, 0, 880.00, 0, 659.25, 554.37,
+    // Bars 5-8 (B-section octave lift + energetic turnaround)
+    587.33, 880.00, 0, 1046.50, 880.00, 783.99, 698.46, 0,
+    932.33, 0, 880.00, 698.46, 587.33, 0, 698.46, 587.33,
+    783.99, 0, 698.46, 587.33, 466.16, 587.33, 698.46, 783.99,
+    880.00, 0, 659.25, 554.37, 440.00, 554.37, 659.25, 880.00,
+  ];
+  // Trap kick hits in beats within each 4-beat bar
+  const kickBeats = [0.0, 0.75, 1.5, 2.75, 3.5];
+
+  let lpNoise = 0, hpNoise = 0, prevW = 0;
+  let brassLpL = 0, brassLpR = 0;
+
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    const bPos = t / beat;
+    const bar = Math.min(7, Math.floor(bPos / 4));
+    const beatInBar = bPos % 4;
+    const eighthIdx = Math.min(63, Math.floor(bPos * 2));
+    const eighthFrac = (bPos * 2) % 1;
+    const sixteenthFrac = (bPos * 4) % 1;
+    const w = Math.random() * 2 - 1;
+    lpNoise += 0.22 * (w - lpNoise);
+    hpNoise = 0.84 * (hpNoise + w - prevW);
+    prevW = w;
+
+    // 1. Punchy Trap Kick + Deep 808 Sub-Bass
+    let kickDist = 9;
+    for (let k = 0; k < kickBeats.length; k++) {
+      const d = beatInBar - kickBeats[k];
+      if (d >= 0 && d < kickDist) kickDist = d;
+    }
+    const kickSec = kickDist * beat;
+    const kickEnv = kickSec < 0.14 ? Math.exp(-kickSec * 28) : 0;
+    const kick = kickEnv > 0 ? Math.sin(2 * Math.PI * (42 + 128 * Math.exp(-kickSec * 42)) * kickSec) * kickEnv * 0.62 : 0;
+
+    const rootHz = bassRoots[bar];
+    const subEnv = Math.min(1, kickSec * 90) * Math.exp(-kickSec * 2.4);
+    const sub808 = (Math.sin(2 * Math.PI * rootHz * t) * 0.78 + Math.sin(2 * Math.PI * rootHz * 2 * t) * 0.24) * subEnv * 0.44;
+
+    // 2. Crisp Trap Snare / Clap on beat 2.0 (plus energetic snare roll on bar 7 beat 3.5)
+    let snareSec = beatInBar - 2.0;
+    if (bar === 7 && beatInBar >= 3.5) snareSec = ((beatInBar - 3.5) % 0.25) * beat;
+    else snareSec *= beat;
+    const snareEnv = snareSec >= 0 && snareSec < 0.16 ? Math.exp(-snareSec * 26) : 0;
+    const snareTone = snareEnv > 0 ? Math.sin(2 * Math.PI * (195 * Math.exp(-snareSec * 18) + 120) * snareSec) * snareEnv * 0.28 : 0;
+    const snareNoise = snareEnv > 0 ? (hpNoise * 0.52 + lpNoise * 0.18) * snareEnv : 0;
+    const snare = snareTone + snareNoise;
+
+    // 3. Driving Trap Hi-Hats with 32nd-note rolls on beats 1.5..2.0 & 3.5..4.0
+    const isRoll = (beatInBar >= 1.5 && beatInBar < 2.0) || (beatInBar >= 3.5 && beatInBar < 4.0);
+    const hatFrac = isRoll ? (bPos * 8) % 1 : sixteenthFrac;
+    const hatGate = isRoll ? true : ((Math.floor(bPos * 4) % 2) === 0);
+    const hatEnv = hatGate && hatFrac < 0.28 ? Math.exp(-hatFrac * 24) * (isRoll ? 0.12 : 0.095) : 0;
+    const hat = hpNoise * hatEnv;
+
+    // 4. Heroic Staccato Brass / Synth Fanfare Lead (stereo detuned saw/harmonic stack)
+    const leadHz = leadNotes[eighthIdx];
+    let leadL = 0, leadR = 0;
+    if (leadHz > 0) {
+      const lEnv = Math.sin(Math.min(1, eighthFrac * 18) * Math.PI * 0.5) * Math.exp(-eighthFrac * 3.8);
+      const sawL = ((leadHz * t) % 1) * 2 - 1;
+      const sawR = (((leadHz * 1.004) * t) % 1) * 2 - 1;
+      const sq = Math.sign(Math.sin(2 * Math.PI * leadHz * t)) * 0.28;
+      const rawL = (sawL * 0.65 + sq + Math.sin(2 * Math.PI * leadHz * 2 * t) * 0.2) * lEnv;
+      const rawR = (sawR * 0.65 + sq + Math.sin(2 * Math.PI * leadHz * 2 * t) * 0.2) * lEnv;
+      const cutoff = 0.22 + 0.35 * lEnv;
+      brassLpL += cutoff * (rawL - brassLpL);
+      brassLpR += cutoff * (rawR - brassLpR);
+      leadL = brassLpL * 0.28;
+      leadR = brassLpR * 0.28;
+    } else {
+      brassLpL *= 0.94;
+      brassLpR *= 0.94;
+    }
+
+    // 5. Rhythmic Off-Beat Brass Chord Stabs (beats 0.0 & 2.5)
+    const ch = stabChords[bar];
+    const stabFrac = beatInBar < 1.0 ? beatInBar : (beatInBar >= 2.5 && beatInBar < 3.5 ? beatInBar - 2.5 : -1);
+    let chordL = 0, chordR = 0;
+    if (stabFrac >= 0 && stabFrac < 0.45) {
+      const cEnv = Math.sin(Math.min(1, stabFrac * 24) * Math.PI * 0.5) * Math.exp(-stabFrac * 7.5) * 0.09;
+      for (let k = 0; k < ch.length; k++) {
+        const det = (k % 2 ? 1 : -1) * 0.7;
+        chordL += Math.sin(2 * Math.PI * (ch[k] + det) * t) * cEnv;
+        chordR += Math.sin(2 * Math.PI * (ch[k] - det) * t) * cEnv;
+      }
+    }
+
+    const edgeFade = Math.min(1, i / 400, (len - 1 - i) / 400);
+    const monoCore = kick + sub808 + snare;
+    L[i] = Math.tanh((monoCore + hat * 0.85 + leadL + chordL) * edgeFade);
+    R[i] = Math.tanh((monoCore + hat * 1.15 + leadR + chordR) * edgeFade);
+  }
+  battleMusicBuffer = buf;
+  return buf;
+}
+
+export function startBattleMusic() {
+  try {
+    ensure();
+    if (!context || context.state !== 'running' || battleMusicNode) return false;
+    stopMenuMusic();
+    const src = context.createBufferSource();
+    src.buffer = buildBattleMusicBuffer();
+    src.loop = true;
+    const g = context.createGain();
+    const t = context.currentTime;
+    const targetGain = musicVolume <= 0 ? 0.0001 : BATTLE_MUSIC_BASE_GAIN * musicVolume;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(targetGain, t + 0.65);
+    src.connect(g).connect(bus);
+    src.start();
+    battleMusicNode = { src, g };
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function stopBattleMusic() {
+  if (!battleMusicNode || !context) return;
+  const { src, g } = battleMusicNode;
+  battleMusicNode = null;
+  try {
+    const t = context.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+    g.gain.linearRampToValueAtTime(0.0001, t + 0.45);
+    src.stop(t + 0.5);
   } catch {}
 }

@@ -32,8 +32,8 @@ export const GIFT_CEIL_Y = 22.0;
 export const GIFT_MAX_FOOT_Y = 19.5;
 export const GIFT_DURATION = 360;      // 6 minutes
 export const GIFT_WIN_SCORE = 3;       // First to 3 gifts wins!
-export const GIFT_THROW_DIST = 3.0;    // Normal LMB throw distance (3 m)
-export const GIFT_ULT_THROW_DIST = 12.0;// Ultimate X throw distance (12 m)
+export const GIFT_THROW_DIST = 4.5;    // Normal LMB throw distance (+50%: 3 m -> 4.5 m)
+export const GIFT_ULT_THROW_DIST = 18.0;// Ultimate X throw distance (+50%: 12 m -> 18 m)
 export const GIFT_CARRY_SPEED_MUL = 0.60; // Movement speed is 0.6x normal while carrying a gift!
 export const GIFT_PICKUP_R = 2.35;
 export const GIFT_BASE_Z = 35.0;       // Blue base = -35, Red base = +35
@@ -1153,8 +1153,8 @@ export function createGiftMode(o) {
     if (sEl) {
       if (localHasGift()) {
         sEl.textContent = ultThrowArmed
-          ? '🎁 СУПЕРБРОСОК (12 М) ГОТОВ · ЗАЖМИТЕ ЛКМ И ПРИЦЕЛЬТЕСЬ!'
-          : '🎁 ПОДАРОК В РУКАХ (СКОРОСТЬ ×0.6) · ЗАЖМИТЕ ЛКМ (3 М) · [X] СУПЕРБРОСОК (12 М)';
+          ? '🎁 СУПЕРБРОСОК (18 М) ГОТОВ · ЗАЖМИТЕ ЛКМ И ПРИЦЕЛЬТЕСЬ!'
+          : '🎁 ПОДАРОК В РУКАХ (СКОРОСТЬ ×0.6) · ЗАЖМИТЕ ЛКМ (4.5 М) · [X] СУПЕРБРОСОК (18 М)';
       } else {
         sEl.textContent = '🎁 КРАЖА ПОДАРКОВ · УКРАДИТЕ ПОДАРОК ВРАГА (ДО 3)';
       }
