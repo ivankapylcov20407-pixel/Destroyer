@@ -99,6 +99,15 @@ import {
   BROCK_ULT_DURATION,
 } from './brock-agent.js';
 import { createWallDestroyer } from './wall-destroyer.js';
+import {
+  createPandaAgent,
+  buildPandaHandsViewmodel,
+  animatePandaHandsViewmodel,
+  PANDA_ORB_DMG,
+  PANDA_ORB_HEAD_DMG,
+  PANDA_ORB_RATE_MS,
+  PANDA_ORB_CAP,
+} from './panda-agent.js';
 import { createGemGrabMode, setGlobalBushXray, GEM_HALF_W, GEM_HALF_L, GEM_MAX_FOOT_Y, GEM_MAPS, GEM_COLS, GEM_ROWS } from './gem-grab.js';
 import { createBountyMode, BOUNTY_HALF_W, BOUNTY_HALF_L, BOUNTY_MAX_FOOT_Y, BOUNTY_DURATION, BOUNTY_GRID, BOUNTY_MAPS, BOUNTY_COLS, BOUNTY_ROWS } from './bounty-mode.js';
 import { createDestraballMode, BALL_HALF_W, BALL_HALF_L, BALL_MAX_FOOT_Y, DESTRABALL_DURATION, GOAL_HALF_W, GOAL_LINE_Z, GOAL_BACK_Z, GOAL_SPAWN_Z, DESTRABALL_GRID, DESTRABALL_MAPS, BALL_COLS, BALL_ROWS } from './destraball-mode.js';
@@ -197,7 +206,7 @@ import { createKillfeed, getWeaponIconSvg } from './killfeed.js';
 const app = document.querySelector('#app');
 app.innerHTML = HUD_HTML;
 const killfeed = createKillfeed(document.querySelector('#killfeed'));
-const WEAPON_SHORT = ['GLOCK', 'АК-47', 'SR-1', 'ДУАЛ', 'SG-8', 'ВИХРЬ-35', 'ОПЛОТ-20', 'ТАЙФУН', 'НОЖ', 'PP-BIZON', 'M4-S', 'БИТА', 'РЕВОЛЬВЕР', 'ПОСОХ', 'USP-S', 'ДИНАМИТ', 'ПОСОХ ЛЬДА', 'КУЛАКИ', 'ПОСОХ АЛХИМИКА', 'ЛОПАТА', 'ШОРТИ', 'ДВОЙНЫЕ ДРОБОВИКИ', 'БЛАСТЕР', 'БУЛЬДОГ', 'КОЛОДА КАРТ', 'РАКЕТНИЦА', 'DESERT EAGLE'];
+const WEAPON_SHORT = ['GLOCK', 'АК-47', 'SR-1', 'ДУАЛ', 'SG-8', 'ВИХРЬ-35', 'ОПЛОТ-20', 'ТАЙФУН', 'НОЖ', 'PP-BIZON', 'M4-S', 'БИТА', 'РЕВОЛЬВЕР', 'ПОСОХ', 'USP-S', 'ДИНАМИТ', 'ПОСОХ ЛЬДА', 'КУЛАКИ', 'ПОСОХ АЛХИМИКА', 'ЛОПАТА', 'ШОРТИ', 'ДВОЙНЫЕ ДРОБОВИКИ', 'БЛАСТЕР', 'БУЛЬДОГ', 'КОЛОДА КАРТ', 'РАКЕТНИЦА', 'DESERT EAGLE', 'СФЕРА ПАНДЫ'];
 const weaponShort = (idx) => WEAPON_SHORT[idx] || 'ОРУЖИЕ';
 let lastHitMeta = null;
 let gameMode = 'classic';
@@ -1434,6 +1443,7 @@ const weapons = [
   {name:'КОЛОДА КАРТ // ГАДАЛКА',info:'3 карты × 90 ур. · угол 20° · 20 м · 6 патр.',damage:90,headDamage:90,rate:FORTUNE_CARD_RATE_MS,capacity:FORTUNE_CARD_CAP},
   {name:'РАКЕТНИЦА // БРОК',info:'120 ур. · взрыв R=2 м + лужа 40/с (3 с) · 33 м · 5 рак.',damage:120,headDamage:120,rate:BROCK_RATE_MS,capacity:BROCK_CAP},
   {name:'DESERT EAGLE // ПИСТОЛЕТ',info:'100 / 150 ур. · пауза +30% · разброс в движ. как АК-47 · отдача ×1.5',damage:100,headDamage:150,rate:Math.round((280 / 3) * 1.3),capacity:7},
+  {name:'СИНЯЯ СФЕРА // ПАНДА',info:'85 / 110 ур. · сфера духа · 8 зар.',damage:PANDA_ORB_DMG,headDamage:PANDA_ORB_HEAD_DMG,rate:PANDA_ORB_RATE_MS,capacity:PANDA_ORB_CAP},
 ];
 let hero = 'soldier',
   dualSide = 1,
@@ -1705,6 +1715,7 @@ const KNIFE_THEMES = {
   ricochet:    { blade: 0x7c3aed, stripe: 0xffdf22, guard: 0xd4dce8, handle: 0x363b4a, wrap: 0x38bdf8, glow: 0.55 },
   fade:        { blade: 0x9333ea, stripe: 0xec4899, guard: 0x9fb0c7, handle: 0x181a24, wrap: 0x3b82f6, glow: 0.55 },
   brock:       { blade: 0xd8e2f0, stripe: 0xe62946, guard: 0x2c5ce0, handle: 0x1c2540, wrap: 0xff8a1a, glow: 0.52 },
+  panda:       { blade: 0xf4efe2, stripe: 0x38bdf8, guard: 0xe62424, handle: 0x1b1e25, wrap: 0xfac828, glow: 0.55 },
 };
 function applyKnifeTheme(h) {
   const knifeVm = viewmodels[8];
@@ -1936,6 +1947,7 @@ function applyHero(h) {
   fadeAgent?.reset();
   fortuneAgent?.reset();
   brockAgent?.reset();
+  pandaAgent?.reset();
   engineerStations?.reset();
   heroUltimates?.reset();
   kuferAgent?.reset();
@@ -1994,46 +2006,50 @@ function updateAbilityHud() {
   if (stamp === lastAbilityDisplay) return;
   lastAbilityDisplay = stamp;
   const el = abilityEls.ability, h = HEROES[hero];
-  el.style.display = Q_HEROES.includes(hero) ? 'flex' : 'none';
-  if (!Q_HEROES.includes(hero)) {
+  const hasQ = Q_HEROES.includes(hero);
+  const hasE = !!h.eAbility && !!abilityEls.abilityE;
+  const hasX = !!h.ultimate && !!abilityEls.ultimate;
+  el.style.display = hasQ ? 'flex' : 'none';
+  if (!hasQ && !hasE && !hasX) {
     if (abilityEls.abilityE) abilityEls.abilityE.style.display = 'none';
     if (abilityEls.ultimate) abilityEls.ultimate.style.display = 'none';
     document.querySelector('#voltRecallTimer').style.display='none';
     return;
   }
   const colorHex = '#' + h.color.toString(16).padStart(6, '0');
-  const novaSmokeT = hero === 'nova' ? (heroUltimates?.novaSmokeTime?.(camera.position, myTeam()) || 0) : 0;
-  const novaInSmoke = hero === 'nova' && heroUltimates?.isInNovaSmoke?.(camera.position, myTeam());
-  el.style.setProperty('--ability-color', colorHex);
-  el.classList.toggle('active', ability.active > 0 || ultHeldItem === 'novaSmoke' || ultHeldItem === 'dinoBarrel' || ultHeldItem === 'reynFrag' || ultHeldItem === 'echoShock' || novaInSmoke || novaSmokeT > 0 || hawkOn || brockMegaOn || iceCh?.mode === 'q');
-  el.classList.toggle('ready', charge.ready && (ability.active <= 0 || hero === 'bastion' || hero === 'nova' || hero === 'kufer' || hero === 'dinoded') && ultHeldItem !== 'novaSmoke' && ultHeldItem !== 'dinoBarrel' && ultHeldItem !== 'reynFrag' && ultHeldItem !== 'echoShock' && !hawkOn && !brockMegaOn && !iceCh);
-  abilityEls.abilityName.textContent = h.ability;
-  abilityEls.abilityCharge.textContent='';abilityEls.abilityCharge.style.display='none';
-  const qc = charge.state;
-  abilityEls.abilityState.textContent = hawkOn
-    ? 'Q — ВЗОРВАТЬ ФЛЕШКУ'
-    : brockMegaOn
-      ? 'МЕГАРАКЕТА · ЛКМ (Q — УБРАТЬ)'
-    : iceCh?.mode === 'q'
-      ? (iceCh.ready ? 'ГОТОВО: 6 СНЕЖКОВ · ЛКМ' : `ЗАРЯДКА… ${iceCh.remaining.toFixed(1)} с`)
-      : ultHeldItem === 'novaSmoke'
-        ? 'ЛКМ — БРОСИТЬ · Q — УБРАТЬ'
-        : ultHeldItem === 'dinoBarrel'
-          ? 'ЗАЖАТЬ ЛКМ — БОЧКА · Q — УБРАТЬ'
-        : ultHeldItem === 'reynFrag'
-          ? 'ЛКМ — ГРАНАТА · Q — УБРАТЬ'
-        : ultHeldItem === 'echoShock'
-          ? 'ЛКМ — ШОКОВАЯ СТРЕЛА · Q — УБРАТЬ'
-      : hero === 'volt' && beacon.position
-        ? `Q — ВЕРНУТЬСЯ · ${beacon.life.toFixed(1)} с`
-        : hero === 'nova'
-          ? (novaSmokeT > 0 ? novaSmokeT.toFixed(1) : (charge.ready ? 'ГОТОВО · Q' : `${qc.points} / ${charge.cost}`))
-          : ability.active > 0 ? (hero === 'bastion' ? `ЩИТ ${Math.ceil(ability.shield)}${bastionShields.length > 1 ? ` ×${bastionShields.length}` : ''} · ` : 'АКТИВНО · ') + ability.active.toFixed(1) + ' с'
-          : charge.ready ? 'ГОТОВО · Q' : `${qc.points} / ${charge.cost}`;
-  abilityEls.abilityState.style.display=abilityEls.abilityState.textContent?'block':'none';
-  abilityEls.abilityFill.style.width = (charge.fraction * 100).toFixed(1) + '%';
-  abilityEls.abilityFill.parentElement.setAttribute('aria-valuenow', (charge.fraction * 100).toFixed(1));
-  const hasE = !!h.eAbility && !!abilityEls.abilityE;
+  if (hasQ) {
+    const novaSmokeT = hero === 'nova' ? (heroUltimates?.novaSmokeTime?.(camera.position, myTeam()) || 0) : 0;
+    const novaInSmoke = hero === 'nova' && heroUltimates?.isInNovaSmoke?.(camera.position, myTeam());
+    el.style.setProperty('--ability-color', colorHex);
+    el.classList.toggle('active', ability.active > 0 || ultHeldItem === 'novaSmoke' || ultHeldItem === 'dinoBarrel' || ultHeldItem === 'reynFrag' || ultHeldItem === 'echoShock' || novaInSmoke || novaSmokeT > 0 || hawkOn || brockMegaOn || iceCh?.mode === 'q');
+    el.classList.toggle('ready', charge.ready && (ability.active <= 0 || hero === 'bastion' || hero === 'nova' || hero === 'kufer' || hero === 'dinoded') && ultHeldItem !== 'novaSmoke' && ultHeldItem !== 'dinoBarrel' && ultHeldItem !== 'reynFrag' && ultHeldItem !== 'echoShock' && !hawkOn && !brockMegaOn && !iceCh);
+    abilityEls.abilityName.textContent = h.ability;
+    abilityEls.abilityCharge.textContent='';abilityEls.abilityCharge.style.display='none';
+    const qc = charge.state;
+    abilityEls.abilityState.textContent = hawkOn
+      ? 'Q — ВЗОРВАТЬ ФЛЕШКУ'
+      : brockMegaOn
+        ? 'МЕГАРАКЕТА · ЛКМ (Q — УБРАТЬ)'
+      : iceCh?.mode === 'q'
+        ? (iceCh.ready ? 'ГОТОВО: 6 СНЕЖКОВ · ЛКМ' : `ЗАРЯДКА… ${iceCh.remaining.toFixed(1)} с`)
+        : ultHeldItem === 'novaSmoke'
+          ? 'ЛКМ — БРОСИТЬ · Q — УБРАТЬ'
+          : ultHeldItem === 'dinoBarrel'
+            ? 'ЗАЖАТЬ ЛКМ — БОЧКА · Q — УБРАТЬ'
+          : ultHeldItem === 'reynFrag'
+            ? 'ЛКМ — ГРАНАТА · Q — УБРАТЬ'
+          : ultHeldItem === 'echoShock'
+            ? 'ЛКМ — ШОКОВАЯ СТРЕЛА · Q — УБРАТЬ'
+        : hero === 'volt' && beacon.position
+          ? `Q — ВЕРНУТЬСЯ · ${beacon.life.toFixed(1)} с`
+          : hero === 'nova'
+            ? (novaSmokeT > 0 ? novaSmokeT.toFixed(1) : (charge.ready ? 'ГОТОВО · Q' : `${qc.points} / ${charge.cost}`))
+            : ability.active > 0 ? (hero === 'bastion' ? `ЩИТ ${Math.ceil(ability.shield)}${bastionShields.length > 1 ? ` ×${bastionShields.length}` : ''} · ` : 'АКТИВНО · ') + ability.active.toFixed(1) + ' с'
+            : charge.ready ? 'ГОТОВО · Q' : `${qc.points} / ${charge.cost}`;
+    abilityEls.abilityState.style.display=abilityEls.abilityState.textContent?'block':'none';
+    abilityEls.abilityFill.style.width = (charge.fraction * 100).toFixed(1) + '%';
+    abilityEls.abilityFill.parentElement.setAttribute('aria-valuenow', (charge.fraction * 100).toFixed(1));
+  }
   if (abilityEls.abilityE) {
     abilityEls.abilityE.style.display = hasE ? 'flex' : 'none';
     if (hasE) {
@@ -2761,6 +2777,13 @@ function activateEAbility() {
     updateAbilityHud();
     return true;
   }
+  if (hero === 'panda') {
+    if (!pandaAgent.castPortalPits()) return false;
+    eCharge.consume();
+    setEDur();
+    updateAbilityHud();
+    return true;
+  }
   if (hero === 'tesak') {
     eCharge.consume();
     tesakEBoostTime = 6.0;
@@ -2953,6 +2976,8 @@ function activateUltimate() {
     }
     barrelAgent.castRage();
     notify('БОЧОНОК · ЯРОСТЬ 6 С (+35% СКОР., +25% ПЕРЕЗАРЯДКА, −30% ПАУЗА) + ЛУЖА ЗАМЕДЛЕНИЯ!');
+  } else if (hero === 'panda') {
+    pandaAgent.castSummonBear();
   } else if (hero === 'icemage') {
     iceSkiTime = ICEMAGE_SKIS_DURATION;
     ultimate.active = ICEMAGE_SKIS_DURATION;
@@ -3009,6 +3034,7 @@ function tickAbilities(dt) {
   fadeAgent.update(dt, { steerHeld: mouseHeld && fadeProwlerSteering });
   fortuneAgent.update(dt);
   brockAgent.update(dt);
+  pandaAgent.update(dt);
   {
     const fpBar = document.querySelector('#fadeProwlerBar');
     if (fpBar) {
@@ -3343,6 +3369,7 @@ function tickAbilities(dt) {
   else if (hero === 'echo') ultimate.active = heroUltimates.echoBow.active ? heroUltimates.echoBow.time : 0;
   else if (hero === 'skye') ultimate.active = skyeAgent.isWolfActive() ? (skyeAgent.inspect().wolf?.life || 0) : 0;
   else if (hero === 'icemage') ultimate.active = iceSkiTime;
+  else if (hero === 'panda') ultimate.active = pandaAgent.bearTimeLeft();
   else ultimate.active = Math.max(0, ultimate.active - dt);
   if (beacon.position) {
     beacon.life = Math.max(0, beacon.life - dt);
@@ -3412,7 +3439,7 @@ function pushKillEvent(ev, relay = true) {
   if (relay && mp) mpSend({ t: 'kf', ev });
 }
 const expansion=createEchoCombat({scene,camera,solids,bots,generators,fx,botOf,isRemoteMesh,lmgDamage:56.6,lmgPenetration:1.38,obscure:smokeObscure,
- remote:()=>remote,remotes:allRemotes,isMp:()=>!!mp,isGuest,team:myTeam,send:mpSend,sound,extraTargets:()=>[...turrets.meshes(),...necroAgent.minionRoots(myTeam()),...engineerStations.meshes(myTeam()),...heroUltimates.jetMissileMeshes(myTeam()),...kuferAgent.anchorMeshes(myTeam()),...skyeAgent.remoteWolfMeshes(myTeam()),...(gameMode==='showdown'?showdownMode.getBoxMeshes():[])],damageExtra:(object,n)=>object.userData.sdBox?showdownMode.damageBox(object.userData.sdBox,n*(showdownMode.getStatMultipliers(localUid()).dmgMul||1)):object.userData.turret?turrets.damage(object.userData.turret,n):object.userData.engStation?engineerStations.damage(object.userData.engStation,n):object.userData.jetMissile?heroUltimates.damageJetMissile(object.userData.jetMissile,n):object.userData.kuferAnchor?kuferAgent.damageAnchor(object.userData.kuferAnchor,n):object.userData.skyeWolf?skyeAgent.damageRemoteWolf(n):object.userData.necroMinion?(necroAgent.damageMinion(object.userData.necroMinion,n),true):false,
+ remote:()=>remote,remotes:allRemotes,isMp:()=>!!mp,isGuest,team:myTeam,send:mpSend,sound,extraTargets:()=>[...turrets.meshes(),...necroAgent.minionRoots(myTeam()),...engineerStations.meshes(myTeam()),...heroUltimates.jetMissileMeshes(myTeam()),...kuferAgent.anchorMeshes(myTeam()),...skyeAgent.remoteWolfMeshes(myTeam()),...pandaAgent.getTargetMeshes(),...(gameMode==='showdown'?showdownMode.getBoxMeshes():[])],damageExtra:(object,n)=>object.userData.sdBox?showdownMode.damageBox(object.userData.sdBox,n*(showdownMode.getStatMultipliers(localUid()).dmgMul||1)):object.userData.turret?turrets.damage(object.userData.turret,n):object.userData.engStation?engineerStations.damage(object.userData.engStation,n):object.userData.jetMissile?heroUltimates.damageJetMissile(object.userData.jetMissile,n):object.userData.kuferAnchor?kuferAgent.damageAnchor(object.userData.kuferAnchor,n):object.userData.skyeWolf?skyeAgent.damageRemoteWolf(n):object.userData.necroMinion?(necroAgent.damageMinion(object.userData.necroMinion,n),true):object.userData.pandaBearHitbox?pandaAgent.damageTarget(object,n):false,
  onDeviceDone:()=>{if(hero==='echo'){ability.active=0;updateAbilityHud();}},
  killMeta:buildKillMeta,
  friendlyFire:()=>soloAgents.isDisoriented(),damageBot:(b,n,head,dir,from,meta={})=>{const km=buildKillMeta({head,wall:meta.wall,weapon:meta.weapon??selected,point:meta.point||b.g.position});if(isGuest()){mpSend({t:'hb',i:b.index,n,head,d:dir.toArray(),from:from.toArray(),kf:km});return false;}const killed=hurtBot(b,n,dir,from);if(killed){creditKill(head);pushKillEvent({killer:HEROES[hero]?.name||'ИГРОК',killerTeam:myTeam(),victim:'БОТ',victimTeam:b.team||'red',...km});}return killed;},
@@ -3875,6 +3902,58 @@ function destroyWallsAt(pos, radius, broadcast = false) {
   }
   return broken;
 }
+const pandaAgent = createPandaAgent({
+  scene,
+  camera,
+  solids,
+  bots,
+  generators,
+  fx,
+  sound,
+  notify,
+  myTeam,
+  isMp: () => !!mp,
+  enemyRemotes,
+  send: mpSend,
+  friendlyFire: () => soloAgents.isDisoriented(),
+  playerAlive: () => started && !ended && hp > 0 && deadT <= 0 && !transit.active && bastionInvisTime <= 0,
+  getJy: () => jy,
+  getColliders: () => colliders,
+  findPath: (from, goal) => findPath(from, goal, colliders),
+  getArenaBounds: () => ({
+    halfW: gameMode === 'gemgrab' ? GEM_HALF_W : gameMode === 'bounty' ? BOUNTY_HALF_W : gameMode === 'destraball' ? BALL_HALF_W : gameMode === 'hotzone' ? HZ_HALF_W : gameMode === 'volley' ? VOLLEY_HALF_W : gameMode === 'giftsteal' ? GIFT_HALF_W : gameMode === 'showdown' ? SD_HALF : 35,
+    halfL: gameMode === 'gemgrab' ? GEM_HALF_L : gameMode === 'bounty' ? BOUNTY_HALF_L : gameMode === 'destraball' ? BALL_HALF_L : gameMode === 'hotzone' ? HZ_HALF_L : gameMode === 'volley' ? VOLLEY_HALF_L : gameMode === 'giftsteal' ? GIFT_HALF_L : gameMode === 'showdown' ? SD_HALF : 42,
+  }),
+  groundAt: (x, z, y) => Math.max(0, groundAt(x, z, y)),
+  getSdBoxes: getSdBoxesLocal,
+  damageSdBox: damageSdBoxLocal,
+  teleportPlayer: (tx, tz, ty = 0) => {
+    camera.position.x = tx;
+    camera.position.z = tz;
+    jy = Math.max(0, ty);
+    camera.position.y = jy + crouchHeight;
+    vy = 0;
+  },
+  killMeta: buildKillMeta,
+  damageBot: (b, n, head, dir, from, meta = {}) => {
+    const km = buildKillMeta({ head, wall: meta.wall, weapon: meta.weapon ?? 27, point: meta.point || b.g.position });
+    if (isGuest()) {
+      mpSend({ t: 'hb', i: b.index, n, head, d: dir.toArray(), from: from.toArray(), kf: km });
+      return false;
+    }
+    const killed = hurtBot(b, n, dir, from);
+    if (killed) {
+      creditKill(head);
+      pushKillEvent({ killer: HEROES[hero]?.name || 'ПАНДА', killerTeam: myTeam(), victim: 'БОТ', victimTeam: b.team || 'red', ...km });
+    }
+    return killed;
+  },
+  damageGen: (g, n) => playerHitBattery(g, n),
+  onHit: (killed) => {
+    stats.hits++;
+    sound(killed ? 'kill' : 'hitmark');
+  },
+});
 const brockAgent = createBrockAgent({
   scene,
   camera,
@@ -4711,6 +4790,7 @@ function returnToNetworkLobby(fromNet = false) {
   deadT = 0;
   wallDestroyer?.reset?.(gameMode === 'classic');
   brockAgent?.reset?.();
+  pandaAgent?.reset?.();
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch {}
   showdownMode?.deactivate?.();
   hotzoneMode?.deactivate?.();
@@ -4970,6 +5050,7 @@ function restoreClassicArena() {
   gameMode = 'classic';
   wallDestroyer?.reset?.(true);
   brockAgent?.reset?.();
+  pandaAgent?.reset?.();
   scene.background = new THREE.Color(0xa9cbd5);
   scene.fog = new THREE.Fog(0xa9cbd5, 84, 430);
   if (classicArenaSnapshot) {
@@ -5038,6 +5119,7 @@ function enterBrawlArena(targetMode, mpRoster = null) {
   const isShowdown = targetMode === 'showdown';
   wallDestroyer?.reset?.(false);
   brockAgent?.reset?.();
+  pandaAgent?.reset?.();
   syncTowerBarriers(false);
   const keepSet = new Set([camera]);
   for (const b of bots) keepSet.add(b.g);
@@ -5450,6 +5532,7 @@ const modelDefs = [
   { f:'carddeck',p:[.22,-.19,-.46],s:1.0,grip:[.22,-.22,-.44],mag:[0,0,0]},
   { f:'rocketlauncher',p:[.30,-.21,-.50],s:0.94,grip:[.28,-.24,-.46],mag:[0,0,0]},
   { f:'deagle',p:[.24,-.21,-.56],s:1.06,grip:[.24,-.12,-.52],mag:[.24,-.20,-.54]},
+  { f:'pandahands',p:[0,0,0],s:1.0,grip:[0,0,0],mag:[0,0,0]},
 ];
 
 // ── v11: real magazines + reload animation (eject from the mag well, insert a fresh one) ──
@@ -5875,7 +5958,7 @@ function updateWeapon() {
 }
 modelDefs.forEach(
   (c, i) =>
-    !['dual', 'shotgun','smg','marksman','lmg','knife','bizon','suppressed','bat','revolver','staff','usp','dinosticks','icestaff','tesakfists','alchstaff','mortisshovel','shorty','barrelshotguns','toyblaster','bulldog','carddeck','rocketlauncher'].includes(c.f) &&
+    !['dual', 'shotgun','smg','marksman','lmg','knife','bizon','suppressed','bat','revolver','staff','usp','dinosticks','icestaff','tesakfists','alchstaff','mortisshovel','shorty','barrelshotguns','toyblaster','bulldog','carddeck','rocketlauncher','deagle','pandahands'].includes(c.f) &&
     new GLTFLoader().load(`${import.meta.env.BASE_URL}models/weapon-${c.f}.glb`, ({ scene: m }) => {
       m.position.set(...c.p);
       m.scale.setScalar(c.s);
@@ -5913,6 +5996,11 @@ modelDefs.forEach(
     const tesakVm = buildTesakFistsViewmodel();
     gun.add(tesakVm);
     viewmodels[17] = tesakVm;
+  }
+  {
+    const pandaVm = buildPandaHandsViewmodel();
+    gun.add(pandaVm);
+    viewmodels[27] = pandaVm;
   }
   {
     const mortisVm = buildMortisShovelViewmodel();
@@ -6697,6 +6785,17 @@ function shoot(burstStep = false) {
   if (selected === 20) { fireShorty(); return; }
   if (selected === 21) { fireBarrelShotgun(); return; }
   if (selected === 11) { fireBibiBat(); return; }
+  if (selected === 27) {
+    ammo[27]--;
+    stats.shots++;
+    recoil = 0.045;
+    alertBots(camera.position, 22, myTeam(), ME);
+    pandaAgent.firePrimary();
+    if (ammo[27] === 0) startReload();
+    updateObjectives();
+    updateWeapon();
+    return;
+  }
   if (selected === 25) {
     const res = brockAgent.fireRocket();
     if (!res.mega) ammo[25] = Math.max(0, ammo[25] - 1);
@@ -11391,6 +11490,8 @@ function mpMessage(m, net) {
     brockAgent.receiveJump(m, senderRemote?.team);
   } else if (m.t === 'brockUlt') {
     brockAgent.receiveUlt(m, senderRemote?.team, senderRemote);
+  } else if (m.t === 'pandaOrb' || m.t === 'pandaPortal' || m.t === 'pandaBear') {
+    pandaAgent.receive(m, senderRemote?.team);
   } else if (m.t === 'wallBlast' && Array.isArray(m.p) && Number.isFinite(m.r)) {
     destroyWallsAt(new THREE.Vector3(Number(m.p[0]) || 0, Number(m.p[1]) || 1, Number(m.p[2]) || 0), Math.min(6, Math.max(0.5, Number(m.r))), false);
   } else if (m.t === 'fortuneVortexPull') {
@@ -14439,6 +14540,9 @@ function update(dt) {
         }
       }
     }
+  }
+  if (selected === 27 && viewmodels[27]) {
+    animatePandaHandsViewmodel(viewmodels[27], { ...pandaAgent.getViewState(), moving: playerMoving }, performance.now() * 0.001);
   }
   if (selected === 17 && viewmodels[17]) {
     animateTesakFistsViewmodel(viewmodels[17], tesakAgent.getViewState(), performance.now() * 0.001);

@@ -4,7 +4,7 @@ import { buildSmg } from './smg.js';
 // Hero models for the character select (stylized low-poly, FRAG-like proportions: big head, short torso).
 import * as THREE from 'three';
 import { buildNeonRig, animateNeon } from './neon.js';
-import { HEROES, SPECIAL_HEROES } from './roster.js';
+import { HEROES, SPECIAL_HEROES, SOLO_HEROES } from './roster.js';
 import { buildSoloAgentHero } from './agent-heroes.js';
 
 export const PALETTE = {
@@ -120,7 +120,7 @@ export function buildBlaster() {
 }
 
 export function buildHero(type) {
-  if (['milli', '6luX4', 'bibi', 'barley', 'necromancer', 'kufer', 'skye', 'dinoded', 'icemage', 'tesak', 'alchemist', 'mortis', 'barrel', 'ricochet', 'fade', 'fortune', 'brock'].includes(type)) return buildSoloAgentHero(type);
+  if (SOLO_HEROES.includes(type)) return buildSoloAgentHero(type);
   if (type === 'neon') return buildNeonRig().root;
   const jet = type === 'jet', dual = jet || type === 'volt',
     g = new THREE.Group(),

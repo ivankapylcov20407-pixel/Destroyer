@@ -206,10 +206,17 @@ export const HEROES = {
     eAbility: { name: 'Ракетный прыжок', cost: 5, duration: 0.45 },
     ultimate: { name: 'Ракетный дождь', cost: 9, duration: 3.0 },
   },
+  panda: {
+    name: 'ПАНДА', role: 'ПРИЗЫВАТЕЛЬ', color: 0x38bdf8, weapon: 27,
+    weapons: [{ name: 'Синяя сфера', dmg: '85 / 110' }, { name: 'Нож', dmg: '160 / 300' }],
+    description: '1: Нож · 2: Синяя сфера духа (руки впереди, размер как у АйсМага, 85/110 ур.) · E (7 п.): Ямы-порталы (~22 м, стоят бесконечно до нового применения, обходят препятствия, работают в кустах) · X (9 п.): Призыв Медведя-Панды (750 HP, идёт к ближайшему врагу и бьёт лапой 1 раз/с по 95 ур.)',
+    eAbility: { name: 'Ямы-порталы', cost: 7, duration: 0.5 },
+    ultimate: { name: 'Медведь-Панда', cost: 9, duration: 35.0 },
+  },
 };
 // Both new agents are available in solo and friend-match modes.
 export const SPECIAL_HEROES = ['bastion', 'pulse', 'volt', 'nova', 'neon', 'echo', 'engineer'];
-export const SOLO_HEROES = ['milli', '6luX4', 'bibi', 'barley', 'necromancer', 'kufer', 'skye', 'dinoded', 'icemage', 'tesak', 'alchemist', 'mortis', 'barrel', 'ricochet', 'fade', 'fortune', 'brock'];
-export const Q_HEROES = ['jet', 'soldier', ...SPECIAL_HEROES, ...SOLO_HEROES];
+export const SOLO_HEROES = ['milli', '6luX4', 'bibi', 'barley', 'necromancer', 'kufer', 'skye', 'dinoded', 'icemage', 'tesak', 'alchemist', 'mortis', 'barrel', 'ricochet', 'fade', 'fortune', 'brock', 'panda'];
+export const Q_HEROES = ['jet', 'soldier', ...SPECIAL_HEROES, ...SOLO_HEROES.filter((id) => !!HEROES[id]?.ability)];
 export const E_HEROES = Object.keys(HEROES).filter((k) => !!HEROES[k].eAbility);
 export const ULT_HEROES = Object.keys(HEROES).filter((k) => !!HEROES[k].ultimate);

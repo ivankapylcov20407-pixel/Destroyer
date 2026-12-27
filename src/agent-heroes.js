@@ -1573,6 +1573,273 @@ function buildBrockHero() {
   return g;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// PANDA (ПАНДА) — Nita-inspired Panda Shaman (left of reference image):
+// Cream-and-black panda bear hood with X-button eyes, forehead stitches, round black ears,
+// protruding snout + fangs, black bear paws draped over shoulders, glowing white fierce eyes,
+// red tribal tunic with golden trim & golden paw-print pendant, maroon leggings, bare feet,
+// arms extended forward ready to launch blue spirit spheres!
+// ─────────────────────────────────────────────────────────────────────────────
+function buildPandaHero() {
+  const g = new THREE.Group();
+  g.name = 'HeroPanda';
+
+  const cream = toon(0xf4efe2);
+  const creamShade = toon(0xe6decd);
+  const blackFur = toon(0x1d2028);
+  const darkClaw = toon(0x2c2438);
+  const redTunic = toon(0xe62424);
+  const redDark = toon(0xb5181c);
+  const gold = toon(0xfac828, 0.22, 0xffb800);
+  const maroon = toon(0x6e1f2d);
+  const skin = toon(0xd99462);
+  const skinShadow = toon(0x522e1f);
+  const wrapBeige = toon(0xecd6ad);
+  const eyeWhite = toon(0xffffff, 0.85, 0xffffff);
+  const mouthDark = toon(0x161218);
+
+  // ── 1. STANCE: BARE FEET + MAROON LEGGINGS (athletic wide fighting stance) ──
+  for (const s of [-1, 1]) {
+    const hip = [s * 0.145, 0.56, 0.01];
+    const knee = [s * 0.21, 0.31, 0.06];
+    const ankle = [s * 0.23, 0.08, 0.02];
+    limb(g, hip, knee, 0.088, maroon);
+    part(g, new THREE.SphereGeometry(0.086, 10, 8), maroon, knee, null, null, 0.012);
+    limb(g, knee, ankle, 0.072, maroon);
+    // Bare ankle & foot
+    part(g, new THREE.CylinderGeometry(0.056, 0.052, 0.07, 10), skin, [s * 0.23, 0.075, 0.025], null, null, 0.008);
+    part(g, new THREE.BoxGeometry(0.115, 0.062, 0.19), skin, [s * 0.23, 0.032, 0.075], [0, s * 0.14, 0], null, 0.012);
+    // Little toes accent
+    part(g, new THREE.SphereGeometry(0.048, 8, 8), skin, [s * 0.235, 0.03, 0.155], null, [1.15, 0.65, 0.72], 0.006);
+  }
+  part(g, new THREE.SphereGeometry(0.19, 12, 10), maroon, [0, 0.57, 0], null, [1.15, 0.68, 0.95], 0.014);
+
+  // ── 2. RED TRIBAL TUNIC WITH GOLDEN V-HEM + GOLDEN PAW PENDANT ──
+  part(g, new THREE.CylinderGeometry(0.20, 0.25, 0.44, 14), redTunic, [0, 0.80, 0], null, [1.08, 1.0, 0.90], 0.018);
+  // Pointed front tribal tunic flap with golden trim (exact V-flap from reference!)
+  part(g, new THREE.ConeGeometry(0.22, 0.28, 4), redTunic, [0, 0.56, 0.13], [Math.PI, Math.PI / 4, 0], [1.12, 1.0, 0.36], 0.012);
+  part(g, new THREE.ConeGeometry(0.238, 0.30, 4), gold, [0, 0.545, 0.12], [Math.PI, Math.PI / 4, 0], [1.15, 1.0, 0.24], 0.008);
+  // Back tunic flap
+  part(g, new THREE.ConeGeometry(0.20, 0.24, 4), redDark, [0, 0.57, -0.11], [Math.PI, Math.PI / 4, 0], [1.08, 1.0, 0.32], 0.01);
+  // Gold waist band trim
+  part(g, new THREE.TorusGeometry(0.215, 0.022, 8, 18), gold, [0, 0.72, 0], [Math.PI / 2, 0, 0], [1.08, 0.9, 1], 0.006);
+  // Bare neck & upper chest
+  part(g, new THREE.CylinderGeometry(0.085, 0.105, 0.14, 10), skin, [0, 1.04, 0.01], null, null, 0.008);
+
+  // Golden paw-print pendant necklace on chest
+  const pendant = new THREE.Group();
+  pendant.position.set(0, 0.92, 0.215);
+  part(pendant, new THREE.TorusGeometry(0.115, 0.014, 6, 16, Math.PI), gold, [0, 0.09, -0.04], [Math.PI * 0.82, 0, 0], null, 0.004);
+  part(pendant, new THREE.SphereGeometry(0.068, 12, 10), gold, [0, -0.01, 0], null, [1.08, 0.96, 0.52], 0.01);
+  for (const [tx, ty] of [[-0.052, 0.052], [0, 0.072], [0.052, 0.052]]) {
+    part(pendant, new THREE.SphereGeometry(0.028, 8, 8), gold, [tx, ty, 0.012], null, [1, 1.1, 0.65], 0.006);
+  }
+  g.add(pendant);
+
+  // Black panda paws draped over both shoulders (iconic reference detail!)
+  for (const s of [-1, 1]) {
+    const paw = new THREE.Group();
+    paw.position.set(s * 0.21, 0.99, 0.12);
+    paw.rotation.set(0.32, s * -0.18, s * 0.22);
+    part(paw, new THREE.SphereGeometry(0.095, 10, 8), blackFur, [0, 0.04, -0.04], null, [1.0, 1.15, 1.1], 0.014);
+    part(paw, new THREE.SphereGeometry(0.082, 10, 8), blackFur, [0, -0.045, 0.02], null, [1.08, 0.86, 0.9], 0.012);
+    for (const cx of [-0.036, 0, 0.036]) {
+      part(paw, new THREE.ConeGeometry(0.016, 0.048, 6), darkClaw, [cx, -0.095, 0.05], [Math.PI * 0.85, 0, 0], null, 0.004);
+    }
+    g.add(paw);
+  }
+
+  // ── 3. ARMS EXTENDED FORWARD (SPIRIT-SPHERE CASTING POSE!) ──
+  const lSh = [0.24, 0.95, 0.02];
+  const lEl = [0.36, 0.87, 0.14];
+  const lHa = [0.32, 0.92, 0.34];
+  part(g, new THREE.SphereGeometry(0.064, 10, 8), skin, lSh, null, null, 0.008);
+  limb(g, lSh, lEl, 0.054, skin);
+  part(g, new THREE.SphereGeometry(0.056, 10, 8), skin, lEl, null, null, 0.006);
+  limb(g, lEl, lHa, 0.05, skin);
+  // Beige wrist bandage on left wrist (from reference)
+  part(g, new THREE.CylinderGeometry(0.056, 0.054, 0.058, 10), wrapBeige, [0.335, 0.90, 0.265], [1.25, 0, 0.2], null, 0.006);
+  // Open left hand + fingers
+  part(g, new THREE.SphereGeometry(0.062, 10, 8), skin, lHa, null, [1.1, 0.85, 1.0], 0.008);
+  for (const fOff of [[-0.036, 0.015, 0.05], [-0.012, 0.022, 0.062], [0.014, 0.02, 0.06], [0.038, 0.008, 0.046]]) {
+    part(g, new THREE.CapsuleGeometry(0.014, 0.035, 4, 6), skin, [lHa[0] + fOff[0], lHa[1] + fOff[1], lHa[2] + fOff[2]], [1.3, 0, 0], null, 0.003);
+  }
+
+  const rSh = [-0.24, 0.95, 0.02];
+  const rEl = [-0.36, 0.87, 0.14];
+  const rHa = [-0.32, 0.92, 0.34];
+  part(g, new THREE.SphereGeometry(0.064, 10, 8), skin, rSh, null, null, 0.008);
+  limb(g, rSh, rEl, 0.054, skin);
+  part(g, new THREE.SphereGeometry(0.056, 10, 8), skin, rEl, null, null, 0.006);
+  limb(g, rEl, rHa, 0.05, skin);
+  part(g, new THREE.SphereGeometry(0.062, 10, 8), skin, rHa, null, [1.1, 0.85, 1.0], 0.008);
+  for (const fOff of [[-0.038, 0.008, 0.046], [-0.014, 0.02, 0.06], [0.012, 0.022, 0.062], [0.036, 0.015, 0.05]]) {
+    part(g, new THREE.CapsuleGeometry(0.014, 0.035, 4, 6), skin, [rHa[0] + fOff[0], rHa[1] + fOff[1], rHa[2] + fOff[2]], [1.3, 0, 0], null, 0.003);
+  }
+
+  // ── 4. HEAD + OVERSIZED PANDA BEAR HOOD (EXACT REFERENCE!) ──
+  const head = new THREE.Group();
+  head.position.set(0, 1.24, 0.02);
+
+  // Girl's face peeking beneath the hood visor
+  part(head, new THREE.SphereGeometry(0.195, 14, 12), skin, [0, -0.04, 0.03], null, [1.04, 0.95, 0.96], 0.014);
+  // Dark brown shadow band across upper face
+  part(head, new THREE.BoxGeometry(0.32, 0.11, 0.12), skinShadow, [0, 0.005, 0.155], null, null, 0.004);
+  // Fierce glowing white eyes peeking out under the hood!
+  for (const s of [-1, 1]) {
+    part(head, new THREE.SphereGeometry(0.042, 10, 8), eyeWhite, [s * 0.075, -0.005, 0.195], [0, s * 0.18, s * -0.18], [1.22, 0.78, 0.45], 0.004);
+  }
+  // Confident wide grin with white teeth
+  part(head, new THREE.SphereGeometry(0.062, 10, 8), mouthDark, [0, -0.115, 0.185], null, [1.25, 0.58, 0.42], 0.003);
+  part(head, new THREE.BoxGeometry(0.095, 0.026, 0.035), eyeWhite, [0, -0.098, 0.205], null, null, 0.002);
+
+  // Oversized cream-white panda hood dome
+  part(head, new THREE.SphereGeometry(0.305, 18, 14), cream, [0, 0.13, -0.02], null, [1.08, 0.98, 1.06], 0.022);
+  // Side hood cheeks framing the face
+  for (const s of [-1, 1]) {
+    part(head, new THREE.SphereGeometry(0.135, 12, 10), creamShade, [s * 0.22, 0.01, 0.06], null, [0.82, 1.05, 0.95], 0.014);
+  }
+  // Round charcoal-black panda ears on top of the hood
+  for (const s of [-1, 1]) {
+    part(head, new THREE.SphereGeometry(0.105, 12, 10), blackFur, [s * 0.255, 0.34, -0.02], [0, 0, s * -0.25], [1.0, 1.0, 0.65], 0.016);
+  }
+  // Two tiny horizontal black forehead stitches ("=")
+  part(head, new THREE.BoxGeometry(0.062, 0.018, 0.025), blackFur, [0, 0.305, 0.255], [0.22, 0, 0], null, 0.003);
+  part(head, new THREE.BoxGeometry(0.052, 0.018, 0.025), blackFur, [0, 0.265, 0.278], [0.16, 0, 0], null, 0.003);
+
+  // Big black X-button panda eyes on left & right of hood!
+  for (const s of [-1, 1]) {
+    const xEye = new THREE.Group();
+    xEye.position.set(s * 0.215, 0.175, 0.195);
+    xEye.rotation.set(-0.08, s * 0.62, s * -0.14);
+    part(xEye, new THREE.SphereGeometry(0.095, 12, 10), blackFur, [0, 0, -0.012], null, [0.95, 1.15, 0.34], 0.008);
+    // Raised X cross stitches on the eye patch
+    part(xEye, new THREE.BoxGeometry(0.125, 0.032, 0.032), toon(0x111319), [0, 0, 0.016], [0, 0, Math.PI / 4], null, 0.004);
+    part(xEye, new THREE.BoxGeometry(0.125, 0.032, 0.032), toon(0x111319), [0, 0, 0.016], [0, 0, -Math.PI / 4], null, 0.004);
+    head.add(xEye);
+  }
+
+  // Protruding panda snout visor + big black nose + 2 hood fangs!
+  part(head, new THREE.SphereGeometry(0.155, 14, 12), cream, [0, 0.09, 0.25], null, [1.28, 0.78, 0.95], 0.016);
+  part(head, new THREE.SphereGeometry(0.092, 12, 10), blackFur, [0, 0.145, 0.345], null, [1.22, 0.72, 0.75], 0.012);
+  // Gloss highlight on black panda nose
+  part(head, new THREE.SphereGeometry(0.024, 8, 6), toon(0x4a5163), [0.025, 0.17, 0.398], null, [1.3, 0.7, 0.5], 0);
+  // Two cute fang teeth hanging under the snout brim
+  for (const s of [-1, 1]) {
+    part(head, new THREE.ConeGeometry(0.034, 0.075, 7), cream, [s * 0.115, 0.015, 0.285], [Math.PI, 0, s * 0.12], null, 0.008);
+  }
+
+  // Back of panda hood fur mantle
+  part(head, new THREE.SphereGeometry(0.22, 12, 10), blackFur, [0, -0.18, -0.17], null, [1.35, 0.82, 0.72], 0.016);
+  g.add(head);
+
+  // Subtle glowing blue spirit aura orb floating between her palms in preview
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.085, 12, 10),
+    new THREE.MeshBasicMaterial({ color: 0x38b6ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }),
+  );
+  orb.position.set(0, 0.94, 0.42);
+  orb.raycast = () => {};
+  g.add(orb);
+
+  g.userData.flames = [];
+  return g;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GIANT PANDA BEAR (МЕДВЕДЬ ПАНДЫ — right of reference image):
+// Hulking ~2.2 m cream-and-black panda bear with dark eye patches, black nose,
+// lower white fangs, black chest band, huge black arms & legs with dark claws!
+// ─────────────────────────────────────────────────────────────────────────────
+export function buildPandaBearMesh() {
+  const g = new THREE.Group();
+  g.name = 'PandaSummonBear';
+
+  const cream = toon(0xf4efe2);
+  const creamBelly = toon(0xebe4d2);
+  const blackFur = toon(0x1b1e25);
+  const darkClaw = toon(0x2e233a);
+  const eyeGloss = toon(0x141826, 0.25, 0x38bdf8);
+
+  // ── 1. HUGE TORSO (cream belly + thick black shoulder/chest band) ──
+  const torso = new THREE.Group();
+  torso.position.set(0, 1.05, 0);
+  part(torso, new THREE.SphereGeometry(0.68, 18, 14), creamBelly, [0, -0.05, 0.04], null, [1.02, 1.05, 0.92], 0.028);
+  // Iconic black panda chest & upper-back band
+  part(torso, new THREE.CylinderGeometry(0.64, 0.72, 0.56, 18), blackFur, [0, 0.34, -0.01], null, [1.08, 1.0, 0.95], 0.028);
+  part(torso, new THREE.SphereGeometry(0.65, 16, 12), blackFur, [0, 0.50, -0.05], null, [1.12, 0.72, 0.92], 0.026);
+  // Cute cream-white stubby bear tail
+  part(torso, new THREE.SphereGeometry(0.14, 10, 8), cream, [0, -0.34, -0.58], null, [0.95, 1.0, 0.85], 0.014);
+  g.add(torso);
+
+  // ── 2. STURDY BLACK LEGS WITH DARK CLAWS (pivoted for lumbering walk) ──
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(s * 0.36, 0.58, 0.02);
+    part(leg, new THREE.CylinderGeometry(0.24, 0.22, 0.52, 12), blackFur, [0, -0.24, 0], null, [1.0, 1.0, 1.06], 0.022);
+    part(leg, new THREE.BoxGeometry(0.36, 0.16, 0.48), blackFur, [0, -0.50, 0.08], null, null, 0.02);
+    for (const cx of [-0.11, 0, 0.11]) {
+      part(leg, new THREE.ConeGeometry(0.042, 0.12, 6), darkClaw, [cx, -0.53, 0.33], [Math.PI * 0.45, 0, 0], null, 0.008);
+    }
+    g.add(leg);
+    legs.push(leg);
+  }
+
+  // ── 3. MASSIVE MUSCULAR BLACK ARMS WITH CLAWS (pivoted for 1/sec paw swipe!) ──
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(s * 0.76, 1.46, 0.06);
+    // Broad shoulder hump
+    part(arm, new THREE.SphereGeometry(0.30, 12, 10), blackFur, [0, 0.02, 0], null, [1.0, 1.08, 0.98], 0.022);
+    // Thick muscular upper & lower arm
+    part(arm, new THREE.CylinderGeometry(0.26, 0.29, 0.62, 12), blackFur, [s * 0.09, -0.34, 0.08], [0.22, 0, s * -0.14], null, 0.024);
+    // Giant paw + 3 sharp dark claws
+    const paw = new THREE.Group();
+    paw.position.set(s * 0.14, -0.68, 0.18);
+    part(paw, new THREE.SphereGeometry(0.26, 12, 10), blackFur, [0, 0, 0], null, [1.05, 0.82, 1.15], 0.022);
+    for (const cx of [-0.10, 0, 0.10]) {
+      part(paw, new THREE.ConeGeometry(0.044, 0.15, 6), darkClaw, [cx, -0.12, 0.22], [Math.PI * 0.62, 0, 0], null, 0.008);
+    }
+    arm.add(paw);
+    g.add(arm);
+    arms.push(arm);
+  }
+
+  // ── 4. BROAD CREAM PANDA HEAD (EYE PATCHES, BIG NOSE, LOWER FANGS, ROUND EARS!) ──
+  const head = new THREE.Group();
+  head.position.set(0, 1.88, 0.24);
+  part(head, new THREE.SphereGeometry(0.46, 18, 14), cream, [0, 0.02, -0.02], null, [1.14, 0.96, 1.02], 0.026);
+  // Round black panda ears
+  for (const s of [-1, 1]) {
+    part(head, new THREE.SphereGeometry(0.145, 12, 10), blackFur, [s * 0.40, 0.34, -0.06], [0, 0, s * -0.2], [1.0, 1.0, 0.68], 0.018);
+  }
+  // Classic angled black panda eye patches + glossy dark eyes
+  for (const s of [-1, 1]) {
+    part(head, new THREE.SphereGeometry(0.15, 12, 10), blackFur, [s * 0.21, 0.10, 0.34], [0, s * 0.34, s * -0.22], [1.18, 0.84, 0.42], 0.01);
+    part(head, new THREE.SphereGeometry(0.042, 8, 8), eyeGloss, [s * 0.18, 0.11, 0.41], null, null, 0);
+  }
+  // Thick cream snout + big wide black nose + fierce lower fangs
+  part(head, new THREE.SphereGeometry(0.24, 14, 12), cream, [0, -0.08, 0.38], null, [1.18, 0.84, 0.92], 0.018);
+  part(head, new THREE.SphereGeometry(0.125, 12, 10), blackFur, [0, 0.01, 0.56], null, [1.34, 0.72, 0.74], 0.014);
+  part(head, new THREE.BoxGeometry(0.26, 0.036, 0.06), blackFur, [0, -0.175, 0.50], null, null, 0.004);
+  for (const s of [-1, 1]) {
+    part(head, new THREE.ConeGeometry(0.036, 0.095, 7), cream, [s * 0.125, -0.145, 0.51], [0, 0, s * -0.16], null, 0.008);
+  }
+  g.add(head);
+
+  g.userData = {
+    torso,
+    head,
+    leftLeg: legs[0],
+    rightLeg: legs[1],
+    leftArm: arms[0],
+    rightArm: arms[1],
+  };
+  return g;
+}
+
 export function buildSoloAgentHero(id) {
   if (id === 'bibi') return buildBibiHero();
   if (id === 'barley') return buildBarleyHero();
@@ -1589,6 +1856,7 @@ export function buildSoloAgentHero(id) {
   if (id === 'fade') return buildFadeHero();
   if (id === 'fortune') return buildFortuneHero();
   if (id === 'brock') return buildBrockHero();
+  if (id === 'panda') return buildPandaHero();
   if (id === '6luX4') return buildLuxHero();
   return buildMilliHero();
 }
