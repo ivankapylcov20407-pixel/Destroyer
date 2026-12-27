@@ -12,9 +12,15 @@
   "knifeAfterKillRate": 0.8759149557110995,
   "knifeRotateRate": 0.8099265251070272,
   "laneWeights": [
+<<<<<<< Updated upstream
     0.2767741240168966,
     0.11643250048330361,
     0.6067933754997997
+=======
+    0.8053329402130841,
+    0.1678378000956608,
+    0.05
+>>>>>>> Stashed changes
   ],
   "bushAmbushRate": 0.05,
   "avgFightDist": 24.928556389685802,
