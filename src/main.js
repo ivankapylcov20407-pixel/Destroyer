@@ -151,7 +151,7 @@ import { installSceneryDetail } from './scenery-detail.js';
 import { createVoltOrb, disposeVoltOrb, transitDuration } from './volt-transit.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createPreview, recolorBlaster, buildHero } from './heroes.js';
+import { createPreview, recolorBlaster, buildHero, renderHeroPortraits, getHeroPortrait } from './heroes.js';
 import { HEROES, Q_HEROES, E_HEROES, ULT_HEROES } from './roster.js';
 import { buildShotgun } from './neon.js';
 import { ABILITY_COST, createAbilityCharge } from './ability-charge.js';
@@ -1410,7 +1410,7 @@ const weapons = [
     rate: 150,
     capacity: 40,
   },
-  { name: 'SG-8 // ДРОБОВИК', info: '8 дробин · КД 0.6 с', damage: 22, rate: 600, capacity: 6 },
+  { name: 'SG-8 // ДРОБОВИК', info: '8 дробин (+15% ур.) · КД 0.6 с', damage: 25.3, rate: 600, capacity: 6 },
   { name:'ВИХРЬ-35 // ПП',info:'24 / 48 ур. · 750 в/м',damage:24,rate:80,capacity:35 },
   {name:'ОПЛОТ-20 // ДМР',info:'100 / 200 ур. · зум ×1.5',damage:100,headDamage:200,rate:300,capacity:20},
   {name:'ТАЙФУН-100 // ПУЛЕМЁТ',info:'57 / 113 ур. · 100 патр.',damage:56.6,rate:105,capacity:100},
@@ -1902,6 +1902,7 @@ function heroLoadout(h) {
   if (h === 'fade') return [8, 0, 23]; // 1: Knife, 2: Glock, 3: Bulldog (Aggressive Initiator)
   if (h === 'fortune') return [8, 0, 24]; // 1: Knife, 2: Glock, 3: Tarot Card Deck (Fortune Teller)
   if (h === 'brock') return [8, 14, 25]; // 1: Knife, 2: USP-S (Silenced), 3: Rocket Launcher (Brock)
+  if (h === 'neon') return [8, 26, 4]; // 1: Knife, 2: Desert Eagle, 3: SG-8 Shotgun
   const main = HEROES[h]?.weapon ?? 0;
   return [8, main]; // 1: Knife, 2: Main weapon
 }
@@ -1912,7 +1913,7 @@ function applyHero(h) {
   soloAgents.reset();
   slide.time = slide.amount = 0;
   hero = Object.hasOwn(HEROES, h) ? h : 'soldier';
-  selected = hero === 'engineer' ? 2 : hero === 'kufer' ? 10 : hero === 'skye' ? 1 : hero === 'fade' ? 23 : hero === 'fortune' ? 24 : hero === 'brock' ? 25 : hero === 'jet' ? 3 : hero === 'pulse' ? 6 : hero === 'mortis' ? 19 : hero === 'barrel' ? 21 : hero === 'barley' ? 22 : heroLoadout(hero)[1];
+  selected = hero === 'engineer' ? 2 : hero === 'kufer' ? 10 : hero === 'skye' ? 1 : hero === 'fade' ? 23 : hero === 'fortune' ? 24 : hero === 'brock' ? 25 : hero === 'jet' ? 3 : hero === 'pulse' ? 6 : hero === 'mortis' ? 19 : hero === 'barrel' ? 21 : hero === 'barley' ? 22 : hero === 'neon' ? 4 : heroLoadout(hero)[1];
   clearAllReloads();
   applyUspMortisSkin(viewmodels[14], hero === 'mortis');
   ammo.forEach((_, i) => (ammo[i] = weaponCapacity(i)));
@@ -1962,7 +1963,7 @@ function applyHero(h) {
   document.querySelector('#heroHint').textContent =
     hero === 'jet'
       ? 'ФЛЭЙР: Q — ранец · E — рывок 19.5 м · X — ракеты'
-      : hero==='soldier'?'РЕЙН: Q — граната · E — флешка · X — синий смог R=8.7 м':hero==='bastion'?'БАСТИОН: Q — щит · E — подвижный щит · X — берсерк (C — сфера)':hero==='pulse'?'ПУЛЬС: Q — поглотить сферу (5 п.) · E — пилюля 16 м (±60) · X — станция':hero==='volt'?'ВОЛЬТ: Q — маячок (и в воздухе) · E — молотов · X — вторая жизнь 15 с':hero==='nova'?'НОВА: Q — сфера дыма · E — грави-импульс · X — сектор 20 м / 60°':hero==='neon'?'NEON: Q — подкат · E — рикошет-стан · X — лазер из пальцев 10 с':hero==='echo'?'ЭХО: Q — шоковая стрела (R=7 м) · E — ревил · X — лазерный лук':hero==='engineer'?'ИНЖЕНЕР: Q — турель · E — ЭМИ-станция · X — скрытая мина 200 ур.':hero==='milli'?'milli: Q — дым · E — дымовая стена · X — притяжение 12 м → 6 м':hero==='kufer'?'КУФЕР: Q — клетка · E — скрытая растяжка (<3 м) · X — шляпа на труп (2× ревил)':hero==='skye'?'СКАЙ: Q — птица (Q — флешка) · E — зелёные медузы · X — волк 170 HP':hero==='dinoded'?'ДИНОДЕД: ЛКМ — динамит · Q — бочка · X — динамит в руки':hero==='icemage'?'АЙСМАГ: ЛКМ — руль сферой · Q — 6 снежков · E — гигантский снежок · X — ледяные лыжи (7 с, ×3)':hero==='tesak'?'ТЕСАК: ЛКМ — 80/80/120 · Q — крюк 23 м · E — адреналин (+240 HP / 6 с, ×1.4) · X — прыжок R=8 м': hero==='alchemist'?'АЛХИМИК: ЛКМ — капли · Q — быстрая стена 19.2 м · E — зелье 9 м (R=8 м: 200/+150) · X — зелье-бафф':hero==='mortis'?'МОРТИС: 1 — лопата (5.5 м, 100 ур.) · 2 — USP-S · Q — рывок 12.5 м (150 ур.) · E — вращение лопатой (R=6 м, 120 ур.) · X — рой мышей 4×11 м':hero==='barrel'?'БОЧОНОК: 1 — нож · 2 — Desert Eagle (100/150) · 3 — двойные дробовики · Q — таран 13 кл. (отскок от стен и вода) · E — щит (−70%) · X (9 п.) — лужа замедления + ярость 6 с':hero==='ricochet'?'РИКОШЕТ: 2 — игрушечный бластер · Q (5 п.) — 4×8 шариков · E (7 п.) — турбо 6 с (+60% бег, +70% снаряды, +25% темп) · X (9 п.) — 20 светящихся шариков (свап — отмена)':hero==='fade'?'ФЕЙДА: Q (6 п.) — Хищник 150 HP (ЛКМ руль, 3.5 с, <5 м агр) · E (7 п.) — Захват (7 м, −100 ур., глухота 4.5 с) · X (8 п.) — Призрак (1 HP голова, фиол. ревил 25 м)':hero==='fortune'?'ГАДАЛКА: 3 — колода карт (3×90 ур., 20°, 20 м) · Q (6 п.) — прозрачные кусты 3 с · E (8 п.) — фиол. воронка 9 м (90 ур., стан 1.5 с) · X (10 п.) — 7 гигант. карт 25 м':hero==='brock'?'БРОК: 2 — USP-S · 3 — ракетница (33 м, 5 рак., 120 ур., R=2 м + огонь 40/с) · Q (7 п.) — Мегаракета (×1.8, R=3.6 м, ломает стены и кусты) · E (5 п.) — Ракетный прыжок · X (9 п.) — Ракетный дождь (ЛКМ прицел R=7 кл., 3 с)':hero==='necromancer'?'НЕКРОМАНТ: Q — реген+щит · E — призыв нежити · X — проклятая земля (10 скелетов)':hero==='bibi'?'БИБИ: ЛКМ — бита · Q — жвачка · E — хил +150 HP/4 с · X — удар-притяжение':hero==='6luX4'?'6luX4: Q — розовая стяжка 6.5 м · E — розовая флешка (ЛКМ — рывок 6 м) · X — маскировка':hero==='barley'?'БАРЛЕЙ: ЛКМ — револьвер · Q — молотов · E — липкая лужа (R=6 м, 7 с) · X — перегрев':Q_HEROES.includes(hero) ? `${HEROES[hero].name}: Q — ${HEROES[hero].ability}` : '';
+      : hero==='soldier'?'РЕЙН: Q — граната · E — флешка · X — синий смог R=8.7 м':hero==='bastion'?'БАСТИОН: Q — щит · E — подвижный щит · X — берсерк (C — сфера)':hero==='pulse'?'ПУЛЬС: Q — поглотить сферу (5 п.) · E — пилюля 16 м (±60) · X — станция':hero==='volt'?'ВОЛЬТ: Q — маячок (и в воздухе) · E — молотов · X — вторая жизнь 15 с':hero==='nova'?'НОВА: Q — сфера дыма · E — грави-импульс · X — сектор 20 м / 60°':hero==='neon'?'NEON: 2 — Desert Eagle · 3 — дробовик SG-8 (+15% ур.) · Q — подкат · E — рикошет-стан · X — лазер из пальцев 10 с':hero==='echo'?'ЭХО: Q — шоковая стрела (R=7 м) · E — ревил · X — лазерный лук':hero==='engineer'?'ИНЖЕНЕР: Q — турель · E — ЭМИ-станция · X — скрытая мина 200 ур.':hero==='milli'?'milli: Q — дым · E — дымовая стена · X — притяжение 12 м → 6 м':hero==='kufer'?'КУФЕР: Q — клетка · E — скрытая растяжка (<3 м) · X — шляпа на труп (2× ревил)':hero==='skye'?'СКАЙ: Q — птица (Q — флешка) · E — зелёные медузы · X — волк 170 HP':hero==='dinoded'?'ДИНОДЕД: ЛКМ — динамит · Q — бочка · X — динамит в руки':hero==='icemage'?'АЙСМАГ: ЛКМ — руль сферой · Q — 6 снежков · E — гигантский снежок · X — ледяные лыжи (7 с, ×3)':hero==='tesak'?'ТЕСАК: ЛКМ — 80/80/120 · Q — крюк 23 м · E — адреналин (+240 HP / 6 с, ×1.4) · X — прыжок R=8 м': hero==='alchemist'?'АЛХИМИК: ЛКМ — капли · Q — быстрая стена 19.2 м · E — зелье 9 м (R=8 м: 200/+150) · X — зелье-бафф':hero==='mortis'?'МОРТИС: 1 — лопата (5.5 м, 100 ур.) · 2 — USP-S · Q — рывок 12.5 м (150 ур.) · E — вращение лопатой (R=6 м, 120 ур.) · X — рой мышей 4×11 м':hero==='barrel'?'БОЧОНОК: 1 — нож · 2 — Desert Eagle (100/150) · 3 — двойные дробовики · Q — таран 13 кл. (отскок от стен и вода) · E — щит (−70%) · X (9 п.) — лужа замедления + ярость 6 с':hero==='ricochet'?'РИКОШЕТ: 2 — игрушечный бластер · Q (5 п.) — 4×8 шариков · E (7 п.) — турбо 6 с (+60% бег, +70% снаряды, +25% темп) · X (9 п.) — 20 светящихся шариков (свап — отмена)':hero==='fade'?'ФЕЙДА: Q (6 п.) — Хищник 150 HP (ЛКМ руль, 3.5 с, <5 м агр) · E (7 п.) — Захват (7 м, −100 ур., глухота 4.5 с) · X (8 п.) — Призрак (1 HP голова, фиол. ревил 25 м)':hero==='fortune'?'ГАДАЛКА: 3 — колода карт (3×90 ур., 20°, 20 м) · Q (6 п.) — прозрачные кусты 3 с · E (8 п.) — фиол. воронка 9 м (90 ур., стан 1.5 с) · X (10 п.) — 7 гигант. карт 25 м':hero==='brock'?'БРОК: 2 — USP-S · 3 — ракетница (33 м, 5 рак., 120 ур., R=2 м + огонь 40/с) · Q (7 п.) — Мегаракета (×1.8, R=3.6 м, ломает стены и кусты) · E (5 п.) — Ракетный прыжок · X (9 п.) — Ракетный дождь (ЛКМ прицел R=7 кл., 3 с)':hero==='necromancer'?'НЕКРОМАНТ: Q — реген+щит · E — призыв нежити · X — проклятая земля (10 скелетов)':hero==='bibi'?'БИБИ: ЛКМ — бита · Q — жвачка · E — хил +150 HP/4 с · X — удар-притяжение':hero==='6luX4'?'6luX4: Q — розовая стяжка 6.5 м · E — розовая флешка (ЛКМ — рывок 6 м) · X — маскировка':hero==='barley'?'БАРЛЕЙ: ЛКМ — револьвер · Q — молотов · E — липкая лужа (R=6 м, 7 с) · X — перегрев':Q_HEROES.includes(hero) ? `${HEROES[hero].name}: Q — ${HEROES[hero].ability}` : '';
   updateWeapon();
 }
 
@@ -4740,6 +4741,7 @@ function returnToNetworkLobby(fromNet = false) {
   } else {
     // Return directly to the Solo Lobby (#intro) keeping selected mode, hero & 10-slot bot count!
     document.querySelector('#intro').style.display = 'grid';
+    setModeViewOpen(false);
     renderSdSoloSlots();
     renderModeMapPreview();
     mountHeroPreview(menuHero);
@@ -6340,6 +6342,7 @@ function fireShorty() {
   updateObjectives();
   updateWeapon();
 }
+const NEON_SHOTGUN_DMG_MUL = 1.15;
 function fireShotgun() {
   ammo[4]--; stats.shots++; shotgunPump = 0.3; recoil = 0.2;
   playerSound('shotgun', 32);
@@ -6355,6 +6358,7 @@ function fireShotgun() {
   if(mp) for(const r of remotes.values()) if(r.g) r.g.updateMatrixWorld(true);
   const botDamage=new Map(), genDamage=new Map(), remoteDamage=new Map(), tracerPoints=[];
   let hitAny=false,killed=false,impactCount=0;
+  const sgDmg = (d) => shotgunPelletDamage(d) * NEON_SHOTGUN_DMG_MUL;
   for(const [x,y] of shotgunPattern()) {
     const dir=forward.clone().addScaledVector(right,x*Math.max(.65,lastSpreadScale)).addScaledVector(up,y*Math.max(.65,lastSpreadScale)).normalize();
     ray.set(from,dir);ray.far=36;
@@ -6365,21 +6369,21 @@ function fireShotgun() {
     for(const hit of ray.intersectObjects(targets,true)) {
       if (hit.distance >= barDist) { fx.sparks(barHit, null, 'heal', 5, 2.8); end = barHit; pelletStopped = true; break; }
       if(hit.object.userData.necroShield){fx.sparks(hit.point,null,'heal',6,3);end=hit.point;pelletStopped=true;break;}
-      if(hit.object.userData.engMine){if(heroEAbilities2.damageMine(hit.object.userData.engMine,shotgunPelletDamage(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
-      if(hit.object.userData.sdBox){if(showdownMode.damageBox(hit.object.userData.sdBox,shotgunPelletDamage(hit.distance)*(showdownMode.getStatMultipliers(localUid()).dmgMul||1)))hitAny=true;end=hit.point;pelletStopped=true;break;}
-      if(hit.object.userData.engStation){if(engineerStations.damage(hit.object.userData.engStation,shotgunPelletDamage(hit.distance)))hitAny=true;end=hit.point;break;}
-   if(hit.object.userData.jetMissile){if(heroUltimates.damageJetMissile(hit.object.userData.jetMissile,shotgunPelletDamage(hit.distance)))hitAny=true;end=hit.point;break;}
-      if(hit.object.userData.kuferAnchor){if(kuferAgent.damageAnchor(hit.object.userData.kuferAnchor,shotgunPelletDamage(hit.distance)))hitAny=true;end=hit.point;break;}
-      if(hit.object.userData.skyeWolf){if(skyeAgent.damageRemoteWolf(shotgunPelletDamage(hit.distance)))hitAny=true;end=hit.point;break;}
-      if(hit.object.userData.fadeProwler){if(fadeAgent.damageProwler(hit.object.userData.fadeProwler,shotgunPelletDamage(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
+      if(hit.object.userData.engMine){if(heroEAbilities2.damageMine(hit.object.userData.engMine,sgDmg(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
+      if(hit.object.userData.sdBox){if(showdownMode.damageBox(hit.object.userData.sdBox,sgDmg(hit.distance)*(showdownMode.getStatMultipliers(localUid()).dmgMul||1)))hitAny=true;end=hit.point;pelletStopped=true;break;}
+      if(hit.object.userData.engStation){if(engineerStations.damage(hit.object.userData.engStation,sgDmg(hit.distance)))hitAny=true;end=hit.point;break;}
+   if(hit.object.userData.jetMissile){if(heroUltimates.damageJetMissile(hit.object.userData.jetMissile,sgDmg(hit.distance)))hitAny=true;end=hit.point;break;}
+      if(hit.object.userData.kuferAnchor){if(kuferAgent.damageAnchor(hit.object.userData.kuferAnchor,sgDmg(hit.distance)))hitAny=true;end=hit.point;break;}
+      if(hit.object.userData.skyeWolf){if(skyeAgent.damageRemoteWolf(sgDmg(hit.distance)))hitAny=true;end=hit.point;break;}
+      if(hit.object.userData.fadeProwler){if(fadeAgent.damageProwler(hit.object.userData.fadeProwler,sgDmg(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
       if(hit.object.userData.fadeHauntHead){if(fadeAgent.damageHauntHead(hit.object.userData.fadeHauntHead,1))hitAny=true;end=hit.point;pelletStopped=true;break;}
-      if(hit.object.userData.skyeJelly){if(skyeAgent.damageJelly(hit.object.userData.skyeJelly,shotgunPelletDamage(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
-      if(hit.object.userData.necroMinion){const dmg=shotgunPelletDamage(hit.distance)*(hit.object.userData.isHead?1.75:1);necroAgent.damageMinion(hit.object.userData.necroMinion,dmg);hitAny=true;end=hit.point;break;}
-      if(hit.object.userData.turret){turrets.damage(hit.object.userData.turret,shotgunPelletDamage(hit.distance));end=hit.point;break;}
-      if(hit.object.userData.revealDevice){expansion.damageDevice(hit.object.userData.revealDevice,shotgunPelletDamage(hit.distance));end=hit.point;break;}
+      if(hit.object.userData.skyeJelly){if(skyeAgent.damageJelly(hit.object.userData.skyeJelly,sgDmg(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
+      if(hit.object.userData.necroMinion){const dmg=sgDmg(hit.distance)*(hit.object.userData.isHead?1.75:1);necroAgent.damageMinion(hit.object.userData.necroMinion,dmg);hitAny=true;end=hit.point;break;}
+      if(hit.object.userData.turret){turrets.damage(hit.object.userData.turret,sgDmg(hit.distance));end=hit.point;break;}
+      if(hit.object.userData.revealDevice){expansion.damageDevice(hit.object.userData.revealDevice,sgDmg(hit.distance));end=hit.point;break;}
       const b=botOf(hit.object),gen=generators.find(g=>g.g===hit.object||g.g.getObjectById(hit.object.id));
       if(b&&!b.alive)continue;
-      const damage=shotgunPelletDamage(hit.distance);
+      const damage=sgDmg(hit.distance);
       if(mp&&isRemoteMesh(hit.object)) {
         const hitRem = remoteOfMesh(hit.object);
         if (hitRem && hitRem.alive && !hitRem.invulnerable && (hitRem.team !== myTeam() || soloAgents.isDisoriented())) {
@@ -7620,23 +7624,132 @@ function mountHeroPreview(selectedHero = menuHero) {
   }
   const info = HEROES[selectedHero];
   if (info) {
+    const hex = '#' + info.color.toString(16).padStart(6, '0');
     const titleEl = document.querySelector('#heroTitle');
     if (titleEl) titleEl.innerHTML = `${info.name} <small>${info.role}</small>`;
-    document.querySelector('.hero-stage')?.style.setProperty('border-color', '#' + info.color.toString(16).padStart(6, '0'));
+    document.querySelector('#intro')?.style.setProperty('--menu-accent', hex);
+    document.querySelector('.hero-stage')?.style.setProperty('border-color', hex);
   }
   const slideBtn = document.querySelector('#previewSlide');
   if (slideBtn) slideBtn.style.display = selectedHero === 'neon' ? 'block' : 'none';
 }
 mountHeroPreview(menuHero);
+renderHeroPortraits((id, url) => {
+  document.querySelectorAll(`[data-hero-icon="${id}"]`).forEach((img) => {
+    img.src = url;
+    img.classList.add('loaded');
+  });
+});
+const heroStripEl = document.querySelector('#heroStrip');
+if (heroStripEl) {
+  heroStripEl.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      heroStripEl.scrollLeft += e.deltaY * 1.35;
+    }
+  }, { passive: false });
+}
+document.querySelector('#heroScrollLeft')?.addEventListener('click', () => {
+  if (heroStripEl) heroStripEl.scrollBy({ left: -680, behavior: 'smooth' });
+});
+document.querySelector('#heroScrollRight')?.addEventListener('click', () => {
+  if (heroStripEl) heroStripEl.scrollBy({ left: 680, behavior: 'smooth' });
+});
+const menuAudioToggle = document.querySelector('#menuAudioToggle');
+const menuAudioPanel = document.querySelector('#menuAudioPanel');
+const setAudioPanelOpen = (open) => {
+  if (!menuAudioPanel || !menuAudioToggle) return;
+  menuAudioPanel.style.display = open ? 'block' : 'none';
+  menuAudioToggle.classList.toggle('active', open);
+  menuAudioToggle.setAttribute('aria-expanded', String(open));
+};
+menuAudioToggle?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setAudioPanelOpen(menuAudioPanel?.style.display === 'none');
+});
+document.querySelector('#menuAudioClose')?.addEventListener('click', () => setAudioPanelOpen(false));
+document.addEventListener('click', (e) => {
+  if (menuAudioPanel && menuAudioPanel.style.display !== 'none' && !menuAudioPanel.contains(e.target) && e.target !== menuAudioToggle) {
+    setAudioPanelOpen(false);
+  }
+});
+const MODE_LABELS = {
+  hotzone: '🎯 ЗАХВАТ ЗОНЫ',
+  volley: '🏐 ВОЛЕЙ-БОЙ',
+  giftsteal: '🎁 КРАЖА ПОДАРКОВ',
+  showdown: '💀 СТОЛКНОВЕНИЕ',
+  destraball: '⚽ DESTRABALL',
+  gemgrab: '💎 ЗАХВАТ КРИСТАЛЛОВ',
+  bounty: '⭐ BOUNTY',
+  classic: '🔋 БАТАРЕИ',
+};
+const DIFF_LABELS = { easy: 'Лёгкие', medium: 'Средние', hard: 'Сложные', off: 'Без ботов' };
+function currentSoloMapName() {
+  if (selectedMode === 'hotzone') return HZ_MAPS[selectedHzMap]?.name || 'Пружины';
+  if (selectedMode === 'volley') return VOLLEY_MAPS[selectedVolleyMap]?.name || 'Пляж';
+  if (selectedMode === 'giftsteal') return 'Ледяная арена';
+  if (selectedMode === 'showdown') return SD_MAPS[selectedSdMap]?.name || 'Кислотные озёра';
+  if (selectedMode === 'destraball') return DESTRABALL_MAPS[selectedBallMap]?.name || 'Стадион';
+  if (selectedMode === 'gemgrab') return GEM_MAPS[selectedGemMap]?.name || 'Роковая шахта';
+  if (selectedMode === 'bounty') return BOUNTY_MAPS[selectedBountyMap]?.name || 'Каньон';
+  return 'Frontline 01';
+}
+const clampSoloBotCount = (v, fallback) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : fallback;
+};
+let soloAllyBots = (() => { try { return clampSoloBotCount(localStorage.getItem('destroyer-solo-allies'), 2); } catch { return 2; } })();
+let soloEnemyBots = (() => { try { return clampSoloBotCount(localStorage.getItem('destroyer-solo-enemies'), 3); } catch { return 3; } })();
+let sdSoloBots = 7; // Default Showdown: 1 player + 7 bots + 2 free slots = 10 slots!
+function syncHomeModeSummary() {
+  const nameEl = document.querySelector('#homeModeName');
+  const mapEl = document.querySelector('#homeMapName');
+  const botsEl = document.querySelector('#homeBotsSummary');
+  if (nameEl) nameEl.textContent = MODE_LABELS[selectedMode] || '💀 СТОЛКНОВЕНИЕ';
+  if (mapEl) mapEl.textContent = `Карта: ${currentSoloMapName()}`;
+  if (botsEl) {
+    const diffTxt = DIFF_LABELS[botDifficulty] || 'Средние';
+    if (botDifficulty === 'off') botsEl.textContent = 'Боты: Без ботов';
+    else if (selectedMode === 'showdown') botsEl.textContent = `Боты: ${diffTxt} · ${sdSoloBots} ботов`;
+    else botsEl.textContent = `Боты: ${diffTxt} · ${soloAllyBots} союз. / ${soloEnemyBots} враг.`;
+  }
+  const homeCv = document.querySelector('#homeModePreview');
+  if (homeCv) renderModeMapPreview(homeCv, null, selectedMode);
+}
+function setModeViewOpen(open) {
+  const home = document.querySelector('#menuHomeView');
+  const sub = document.querySelector('#modeView');
+  if (!home || !sub) return;
+  home.style.display = open ? 'none' : 'flex';
+  sub.style.display = open ? 'flex' : 'none';
+  if (open) renderModeMapPreview();
+  else {
+    syncHomeModeSummary();
+    mountHeroPreview(menuHero);
+  }
+}
+document.querySelector('#openModeView')?.addEventListener('click', () => setModeViewOpen(true));
+document.querySelector('#closeModeView')?.addEventListener('click', () => setModeViewOpen(false));
+document.querySelector('#applyModeView')?.addEventListener('click', () => setModeViewOpen(false));
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && !started) {
+    const sub = document.querySelector('#modeView');
+    if (sub && sub.style.display !== 'none') setModeViewOpen(false);
+    else setAudioPanelOpen(false);
+  }
+});
 for (const card of document.querySelectorAll('.hero-card'))
   card.onclick = () => {
     menuHero = card.dataset.hero;
     document.querySelectorAll('.hero-card').forEach((c) => c.classList.toggle('active', c === card));
+    card.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
     heroPreview?.setHero(menuHero);
     document.querySelector('#previewSlide').style.display = menuHero === 'neon' ? 'block' : 'none';
     const info = HEROES[menuHero];
+    const hex = '#' + info.color.toString(16).padStart(6, '0');
     document.querySelector('#heroTitle').innerHTML = `${info.name} <small>${info.role}</small>`;
-    document.querySelector('.hero-stage').style.setProperty('border-color', '#' + info.color.toString(16).padStart(6, '0'));
+    document.querySelector('#intro')?.style.setProperty('--menu-accent', hex);
+    document.querySelector('.hero-stage').style.setProperty('border-color', hex);
   };
 function renderModeMapPreview(customCv = null, customTitle = null, modeOv = null, mapOv = null) {
   const isCustom = !!customCv;
@@ -7942,6 +8055,7 @@ function renderModeMapPreview(customCv = null, customTitle = null, modeOv = null
     ctx.fillStyle = '#3b82f6'; ctx.fillRect(W * 0.44, H - 46, W * 0.12, 16);
     drawSpawns();
   }
+  if (!isCustom) syncHomeModeSummary();
   } finally {
     if (saved) {
       selectedMode = saved.selectedMode;
@@ -8037,13 +8151,6 @@ function tryStartIntroMusic() {
 }
 window.addEventListener('pointerdown', tryStartIntroMusic, { passive: true });
 window.addEventListener('keydown', tryStartIntroMusic, { passive: true });
-const clampSoloBotCount = (v, fallback) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? Math.max(0, Math.min(5, Math.round(n))) : fallback;
-};
-let soloAllyBots = clampSoloBotCount(localStorage.getItem('destroyer-solo-allies'), 2);
-let soloEnemyBots = clampSoloBotCount(localStorage.getItem('destroyer-solo-enemies'), 3);
-let sdSoloBots = 7; // Default Showdown: 1 player + 7 bots + 2 free slots = 10 slots!
 const SD_RANDOM_BOT_POOL = ['nova', 'bibi', 'barley', '6luX4', 'pulse'];
 function pickRandomSdBotHeroes(count) {
   const out = [];
@@ -8065,10 +8172,10 @@ function renderSdSoloSlots() {
   }
   wrap.innerHTML = cells.join('');
   wrap.querySelectorAll('[data-sd-solo-add]').forEach((b) => {
-    b.onclick = () => { sdSoloBots = Math.min(9, sdSoloBots + 1); renderSdSoloSlots(); };
+    b.onclick = () => { sdSoloBots = Math.min(9, sdSoloBots + 1); renderSdSoloSlots(); syncHomeModeSummary(); };
   });
   wrap.querySelectorAll('[data-sd-solo-del]').forEach((b) => {
-    b.onclick = () => { sdSoloBots = Math.max(1, sdSoloBots - 1); renderSdSoloSlots(); };
+    b.onclick = () => { sdSoloBots = Math.max(1, sdSoloBots - 1); renderSdSoloSlots(); syncHomeModeSummary(); };
   });
 }
 renderSdSoloSlots();
@@ -8085,6 +8192,7 @@ function syncSoloBotCountUi() {
   if (eEl) eEl.textContent = String(soloEnemyBots);
   const wrap = document.querySelector('#soloBotCountPicker');
   if (wrap) wrap.classList.toggle('disabled', botDifficulty === 'off');
+  syncHomeModeSummary();
 }
 document.querySelector('#allyBotsMinus')?.addEventListener('click', () => {
   soloAllyBots = Math.max(0, soloAllyBots - 1);
@@ -10671,9 +10779,15 @@ function guestBots(dt) {
   const k = 1 - Math.exp(-dt * 14);
   for (const b of bots) {
     const n = b.net;
-    if (!n) continue;
+    if (!n) {
+      b.shield = Math.max(0, (b.shield || 0) - dt);
+      if (b.spawnShieldDome) b.spawnShieldDome.visible = isBrawlMode() && b.alive && b.shield > 0;
+      continue;
+    }
     if (b.alive && !n.alive) {
       b.alive = false;
+      b.shield = 0;
+      if (b.spawnShieldDome) b.spawnShieldDome.visible = false;
       setBerserkBrightness(b.g, false, b.hp);
       killBot(b, new THREE.Vector3(Math.sin(b.g.rotation.y), 0, Math.cos(b.g.rotation.y)).negate());
     } else if (!b.alive && n.alive) {
@@ -10686,6 +10800,8 @@ function guestBots(dt) {
       b.lastPos = null;
     }
     if (!b.alive) {
+      b.shield = 0;
+      if (b.spawnShieldDome) b.spawnShieldDome.visible = false;
       setBerserkBrightness(b.g, false, b.hp);
       if (b.dying >= 0) animateDeath(b, dt);
       continue;
@@ -10699,6 +10815,7 @@ function guestBots(dt) {
     }
     b.g.rotation.y += Math.atan2(Math.sin(n.ry - b.g.rotation.y), Math.cos(n.ry - b.g.rotation.y)) * k;
     b.health = n.hp;
+    b.shield = n.shield || 0;
     b.blindTime=n.blind||0;b.flashRecovery=n.recovery||0;b.confusionTime=n.confusion||0;
     const dgKey = n.dg ? `${n.dg.h}:${n.dg.t}` : '';
     if (b.baseVisual && b._netDgKey !== dgKey) {
@@ -10713,6 +10830,7 @@ function guestBots(dt) {
     b.g.visible = !wolfNearsightHidden && !b.spectatedHidden;
     const smokeHidden = wolfNearsightHidden || smokeObscure(camera.position, botMid);
     if (b.hp) b.hp.visible = !smokeHidden;
+    if (b.spawnShieldDome) b.spawnShieldDome.visible = isBrawlMode() && b.alive && b.shield > 0 && !smokeHidden;
     setBerserkBrightness(b.g, bastionUltOn() && b.team !== myTeam() && !smokeHidden, b.hp);
     applyFrostEffect(b.g, (n.frost || 0) > 0 && !smokeHidden, dt, camera.position);
     animateBot(b, dt);
@@ -10777,6 +10895,7 @@ function mpTick(dt) {
       r2(b.confusionTime||0),
       b.luxActiveDisguise ? { h: b.luxActiveDisguise.hero, t: b.luxActiveDisguise.team, n: b.luxActiveDisguise.name } : null,
       r2(b.frostTime || 0),
+      r2(b.shield || 0),
     ]),
     sh: mpShots.splice(0),
     u:turrets.state(),
@@ -10923,7 +11042,7 @@ function mpMessage(m, net) {
     const snapNowMs = performance.now();
     m.b.forEach((a, i) => {
       if (bots[i]) {
-        bots[i].net = { x: a[0], y: a[1], z: a[2], ry: a[3], alive: !!a[4], hp: a[5],blind:a[6]||0,recovery:a[7]||0,confusion:a[8]||0,dg:a[9]||null,frost:a[10]||0 };
+        bots[i].net = { x: a[0], y: a[1], z: a[2], ry: a[3], alive: !!a[4], hp: a[5],blind:a[6]||0,recovery:a[7]||0,confusion:a[8]||0,dg:a[9]||null,frost:a[10]||0,shield:a[11]||0 };
         if (!bots[i].snapBuf) bots[i].snapBuf = [];
         const sb = bots[i].snapBuf;
         const prev = sb[sb.length - 1];
@@ -11685,7 +11804,10 @@ friendBotChoices.querySelectorAll('button').forEach((btn) => {
   };
 });
 const friendHeroChoices = document.querySelector('#friendHeroChoices');
-friendHeroChoices.innerHTML = FRIEND_HEROES.map(h => `<button type="button" class="friend-hero-choice" data-friend-hero="${h}">${HEROES[h].name}</button>`).join('');
+friendHeroChoices.innerHTML = FRIEND_HEROES.map((h) => {
+  const cached = getHeroPortrait(h);
+  return `<button type="button" class="friend-hero-choice" data-friend-hero="${h}"><img class="fhc-icon${cached ? ' loaded' : ''}" data-hero-icon="${h}" ${cached ? `src="${cached}"` : ''} alt=""><span>${HEROES[h].name}</span></button>`;
+}).join('');
 function setFriendHero(h) {
   if (!FRIEND_HEROES.includes(h)) return;
   friendHero = h;

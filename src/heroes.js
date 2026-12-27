@@ -561,3 +561,155 @@ export function decorateHero(root, type) {
   root.add(g);
   return g;
 }
+
+const PORTRAIT_CACHE = new Map();
+let portraitRenderStarted = false;
+const portraitListeners = [];
+
+export function getHeroPortrait(id) {
+  return PORTRAIT_CACHE.get(id) || null;
+}
+
+// Render crisp square 3D cel-shaded bust portraits for all 26 heroes using one short-lived offscreen WebGLRenderer.
+export function renderHeroPortraits(onIcon) {
+  if (typeof onIcon === 'function') {
+    for (const [id, url] of PORTRAIT_CACHE) onIcon(id, url);
+    portraitListeners.push(onIcon);
+  }
+  const ids = Object.keys(HEROES);
+  if (PORTRAIT_CACHE.size >= ids.length || portraitRenderStarted || typeof document === 'undefined') return;
+  portraitRenderStarted = true;
+
+  const SIZE = 192;
+  let glCanvas, renderer, scene, cam, compCanvas, compCtx;
+  try {
+    glCanvas = document.createElement('canvas');
+    glCanvas.width = SIZE;
+    glCanvas.height = SIZE;
+    renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    renderer.setSize(SIZE, SIZE, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setClearColor(0x000000, 0);
+
+    scene = new THREE.Scene();
+    cam = new THREE.PerspectiveCamera(27, 1, 0.1, 30);
+    scene.add(new THREE.HemisphereLight(0xf0f8ff, 0x3a4368, 1.85));
+    const key = new THREE.DirectionalLight(0xffffff, 2.35);
+    key.position.set(2.2, 3.6, 3.4);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x7beeff, 1.35);
+    rim.position.set(-2.8, 2.2, -2.2);
+    scene.add(rim);
+
+    compCanvas = document.createElement('canvas');
+    compCanvas.width = SIZE;
+    compCanvas.height = SIZE;
+    compCtx = compCanvas.getContext('2d');
+  } catch (err) {
+    console.warn('hero portraits init failed', err);
+    portraitRenderStarted = false;
+    return;
+  }
+
+  let idx = 0;
+  const finish = () => {
+    try {
+      renderer.dispose();
+      renderer.forceContextLoss?.();
+    } catch {}
+    portraitRenderStarted = false;
+  };
+
+  const renderOne = (id) => {
+    if (PORTRAIT_CACHE.has(id)) return;
+    let model = null;
+    try {
+      model = buildHero(id);
+      model.rotation.y = 0.24;
+      scene.add(model);
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const h = Math.max(1.2, size.y || 1.68);
+      // Frame the character's head & upper shoulders tightly in the square icon.
+      const focusY = box.max.y - h * 0.265;
+      const dist = Math.max(1.42, Math.min(2.35, h * 1.06));
+      cam.position.set(center.x, focusY + h * 0.04, center.z + dist);
+      cam.lookAt(center.x, focusY, center.z);
+      cam.updateProjectionMatrix();
+
+      renderer.clear();
+      renderer.render(scene, cam);
+
+      // Composite hero-colored studio backdrop + crisp 3D bust + bottom vignette.
+      const hex = '#' + (HEROES[id]?.color ?? 0x38bdf8).toString(16).padStart(6, '0');
+      const r = (HEROES[id]?.color ?? 0x38bdf8) >> 16 & 255;
+      const g = (HEROES[id]?.color ?? 0x38bdf8) >> 8 & 255;
+      const b = (HEROES[id]?.color ?? 0x38bdf8) & 255;
+      compCtx.clearRect(0, 0, SIZE, SIZE);
+      const bg = compCtx.createRadialGradient(SIZE * 0.5, SIZE * 0.36, SIZE * 0.06, SIZE * 0.5, SIZE * 0.52, SIZE * 0.78);
+      bg.addColorStop(0, `rgba(${Math.min(255, r + 55)},${Math.min(255, g + 55)},${Math.min(255, b + 55)},0.85)`);
+      bg.addColorStop(0.52, `rgba(${Math.round(r * 0.42)},${Math.round(g * 0.42)},${Math.round(b * 0.42)},0.96)`);
+      bg.addColorStop(1, '#0b1322');
+      compCtx.fillStyle = bg;
+      compCtx.fillRect(0, 0, SIZE, SIZE);
+
+      // Subtle diagonal tech stripes in background
+      compCtx.save();
+      compCtx.strokeStyle = `rgba(${r},${g},${b},0.16)`;
+      compCtx.lineWidth = 6;
+      for (let k = -SIZE; k < SIZE * 2; k += 24) {
+        compCtx.beginPath();
+        compCtx.moveTo(k, 0);
+        compCtx.lineTo(k - SIZE * 0.55, SIZE);
+        compCtx.stroke();
+      }
+      compCtx.restore();
+
+      compCtx.drawImage(glCanvas, 0, 0, SIZE, SIZE);
+
+      // Soft bottom shadow vignette + accent inner border
+      const vig = compCtx.createLinearGradient(0, SIZE * 0.72, 0, SIZE);
+      vig.addColorStop(0, 'rgba(6,11,20,0)');
+      vig.addColorStop(1, 'rgba(6,11,20,0.58)');
+      compCtx.fillStyle = vig;
+      compCtx.fillRect(0, SIZE * 0.72, SIZE, SIZE * 0.28);
+
+      compCtx.strokeStyle = hex;
+      compCtx.globalAlpha = 0.45;
+      compCtx.lineWidth = 4;
+      compCtx.strokeRect(2, 2, SIZE - 4, SIZE - 4);
+      compCtx.globalAlpha = 1;
+
+      const url = compCanvas.toDataURL('image/png');
+      PORTRAIT_CACHE.set(id, url);
+      for (const fn of portraitListeners) {
+        try { fn(id, url); } catch {}
+      }
+    } catch (err) {
+      console.warn('portrait failed for', id, err);
+    } finally {
+      if (model) {
+        scene.remove(model);
+        model.traverse((obj) => {
+          if (obj.isMesh) obj.geometry?.dispose?.();
+        });
+      }
+    }
+  };
+
+  const step = () => {
+    const batch = 4;
+    for (let i = 0; i < batch && idx < ids.length; i++, idx++) {
+      renderOne(ids[idx]);
+    }
+    if (idx < ids.length) requestAnimationFrame(step);
+    else finish();
+  };
+  requestAnimationFrame(step);
+}

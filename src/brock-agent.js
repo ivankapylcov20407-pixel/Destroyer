@@ -33,8 +33,9 @@ export const BROCK_MEGA_KNOCKBACK_MUL = 0.8;        // 20% weaker knockback than
 
 export const BROCK_E_COST = 5;                      // Rocket Jump (5 pts)
 export const BROCK_E_FUSE = 0.4;                    // 0.4 s invisible Dinoded-style charge under feet before blasting!
-export const BROCK_E_JUMP_VY = Math.sqrt(2 * 16.0 * 7.0); // Exact 7.0 m peak height like Dinoded Dyna-Jump
-export const BROCK_E_HORIZ_BOOST = 9.5;
+export const BROCK_E_JUMP_FORCE = 1.5;              // 1.5x stronger rocket jump impulse!
+export const BROCK_E_JUMP_VY = Math.sqrt(2 * 16.0 * 7.0) * BROCK_E_JUMP_FORCE;
+export const BROCK_E_HORIZ_BOOST = 9.5 * BROCK_E_JUMP_FORCE;
 export const BROCK_E_BLAST_R = 4.5;                 // Matches Dinoded stick radius (4.5 m) so running for 0.4 s still launches strongly horizontally!
 export const BROCK_E_DMG = 80;
 
@@ -624,7 +625,7 @@ export function createBrockAgent(o) {
     // - Moved fast during the 0.4 s fuse -> launches strongly horizontally in movement direction!
     if (jc.ownerIsLocal && o.playerAlive?.()) {
       const footY = o.getJy ? o.getJy() : Math.max(0, o.camera.position.y - 1.7);
-      const imp = computeBlastImpulse(blastPos, BROCK_E_BLAST_R, 1.0, o.camera.position.x, footY, o.camera.position.z);
+      const imp = computeBlastImpulse(blastPos, BROCK_E_BLAST_R, BROCK_E_JUMP_FORCE, o.camera.position.x, footY, o.camera.position.z);
       if (imp) o.launchPlayer?.(imp.vx, imp.vy, imp.vz);
     }
 

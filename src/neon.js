@@ -1,4 +1,5 @@
 import { buildKnife } from './echo-weapons.js';
+import { buildDesertEagle } from './agent-weapons.js';
 // Unified FRAG-style cel-shaded Neon rig with independent hip, knee, and upper-body pivots.
 // Exact same proportions, cel outlines, height (0..1.68), and width (~0.80) as all other heroes.
 import * as THREE from 'three';
@@ -144,8 +145,9 @@ export function buildNeonRig() {
   knife.scale.setScalar(0.8);
   knife.position.set(0.06, -0.06, 0.36);
   aim.add(knife);
-  const pistol = pistolModel();
-  pistol.position.set(0.06, -0.06, 0.36);
+  const pistol = buildDesertEagle();
+  pistol.scale.setScalar(1.25);
+  pistol.position.set(0.06, -0.05, 0.36);
   aim.add(pistol);
   const rifle = new THREE.Group(), sniper = new THREE.Group();
   const flash = mesh(aim, new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd18b, transparent: true, opacity: 0.9 }), [0, 0, 0], null, null, 0);
@@ -162,9 +164,9 @@ export function buildNeonRig() {
 
 export function setNeonWeapon(rig, w) {
   rig.shotgun.visible = w === 4;
-  rig.pistol.visible = false;
+  rig.pistol.visible = w === 26;
   rig.knife.visible = w === 8;
-  for (const [name, group] of Object.entries(rig.poses)) group.visible = name === (w === 8 ? 'pistol' : 'rifle');
+  for (const [name, group] of Object.entries(rig.poses)) group.visible = name === (w === 8 || w === 26 ? 'pistol' : 'rifle');
 }
 
 export function animateNeon(rig, t, slide = 0, moving = false, dt = 1 / 30, pitch = 0) {
