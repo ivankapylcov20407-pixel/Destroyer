@@ -1,0 +1,7 @@
+Source: https://opengameart.org/content/gunshot-sounds
+License: CC0 1.0 (public domain), author Tabasco.
+Files: cz.wav -> pistol.wav, sks.wav -> rifle.wav, mosin.wav -> sniper.wav.
+
+hit.wav: synthesized procedurally for this project (no third-party source), public domain.
+
+v5: pistol.wav, rifle.wav, sniper.wav extended by 0.4 s with an echo/decay tail and fade-out (ffmpeg aecho + afade). Source: Tabasco, "Gunshot sounds", CC0 — https://opengameart.org/content/gunshot-sounds

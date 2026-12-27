@@ -1,0 +1,4 @@
+Original procedurally generated footstep foley for Destroyer v17.
+18 mono PCM recordings: grass, hard floor, metal (6 variants each).
+Generated specifically for this update; no third-party samples.
+Dedicated to the public domain under CC0 1.0.

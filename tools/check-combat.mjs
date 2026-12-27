@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { zoomFov, spreadOffset, findPath } from '../src/combat-utils.js';
+const fov = zoomFov(74);
+assert.ok(Math.abs(Math.tan(74 * Math.PI / 360) / Math.tan(fov * Math.PI / 360) - 2) < 1e-12);
+const samples = Array.from({ length: 1000 }, () => spreadOffset());
+assert.ok(samples.every(([x,y]) => Math.hypot(x,y) <= .04500001));
+assert.ok(samples.some(([x]) => x < -.02) && samples.some(([x]) => x > .02));
+const obstacle = { x: 0, z: 0, hw: 3, hd: 6 };
+const path = findPath({ x:0,z:28 }, { x:0,z:-28 }, [obstacle]);
+assert.ok(path.length > 28);
+assert.ok(path.every(p => !(Math.abs(p.x) < 3.5 && Math.abs(p.z) < 6.5)));
+assert.deepEqual(path.at(-1), { x:0,z:-28 });
+console.log('PASS: exact optical x2, bounded hip-fire spread, bot route around cover');

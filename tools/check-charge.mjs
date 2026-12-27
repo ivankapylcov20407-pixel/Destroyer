@@ -1,0 +1,1 @@
+import assert from 'node:assert/strict';import{createAbilityCharge,ABILITY_COST}from'../src/ability-charge.js';assert.equal(ABILITY_COST,4);const c=createAbilityCharge();c.add(3);assert(!c.ready);c.add(1);assert(c.consume());c.tick(28);assert(c.ready);c.tick(7);assert(c.state.pending);c.consume();assert.equal(c.state.points,1);console.log('PASS: four-point charge');

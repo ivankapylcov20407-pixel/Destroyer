@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "sessionsTrained": 388,
+  "totalSamples": 2921742,
+  "jumpsObserved": 28187,
+  "killsObserved": 3610,
+  "knifeSwapsObserved": 797,
+  "jumpCombatRate": 0.7447907847693026,
+  "jumpMoveRate": 0.5891032432734616,
+  "strafeSwitchHz": 0.9128578765787606,
+  "crouchCombatRate": 0.04,
+  "knifeAfterKillRate": 0.8759149557110995,
+  "knifeRotateRate": 0.3937057935248429,
+  "laneWeights": [
+    0.03938627895302363,
+    0.05988972032963497,
+    0.9007240007173414
+  ],
+  "bushAmbushRate": 0.05,
+  "avgFightDist": 20.313574660381022,
+  "retreatHpFrac": 0.3749538249317344,
+  "aggression": 0.47936228125392677
+}

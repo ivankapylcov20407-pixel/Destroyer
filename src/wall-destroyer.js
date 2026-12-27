@@ -1,0 +1,286 @@
+// Universal 2x2 / 4-quadrant Destructible Wall System across ALL maps & modes!
+// When Brock's Q Mega-Rocket explodes at (cx, cy, cz) with radius R (3.0 m):
+// - Every overlapping destructible wall/cover block is subdivided into 4 smaller blocks (2x2 quadrants, or 4x1 for long walls).
+// - Every sub-block overlapping the explosion radius R ceases to exist (visual, collider & solid removed!).
+// - Surviving sub-blocks outside radius R remain standing with matching material, exact sub-colliders & sub-solids!
+// - Supports clean full restoration via reset() when starting a new match or switching modes.
+import * as THREE from 'three';
+
+export function subdivideWallFootprint(c) {
+  const { x, z, hw, hd } = c;
+  // Long thin wall along X -> divide into 4 lengthwise blocks
+  if (hw >= 2.4 * hd) {
+    const shw = hw / 4;
+    return [-3, -1, 1, 3].map((k) => ({ x: x + k * shw, z, hw: shw, hd }));
+  }
+  // Long thin wall along Z -> divide into 4 lengthwise blocks
+  if (hd >= 2.4 * hw) {
+    const shd = hd / 4;
+    return [-3, -1, 1, 3].map((k) => ({ x, z: z + k * shd, hw, hd: shd }));
+  }
+  // Standard square/boxy wall block -> divide into 2x2 = 4 equal quadrants!
+  const shw = hw / 2;
+  const shd = hd / 2;
+  return [
+    { x: x - shw, z: z - shd, hw: shw, hd: shd },
+    { x: x + shw, z: z - shd, hw: shw, hd: shd },
+    { x: x - shw, z: z + shd, hw: shw, hd: shd },
+    { x: x + shw, z: z + shd, hw: shw, hd: shd },
+  ];
+}
+
+export function circleOverlapsAABB(cx, cz, radius, x, z, hw, hd) {
+  const qx = Math.max(x - hw, Math.min(cx, x + hw));
+  const qz = Math.max(z - hd, Math.min(cz, z + hd));
+  const dx = cx - qx, dz = cz - qz;
+  return dx * dx + dz * dz <= radius * radius;
+}
+
+export function createWallDestroyer(scene, fx) {
+  const subGroup = new THREE.Group();
+  subGroup.name = 'DestroyedWallSubBlocks';
+  subGroup.userData.keepInAllModes = true;
+  scene.add(subGroup);
+
+  const hiddenMeshes = [];         // { mesh, prevVisible }
+  const hiddenRenderBatches = [];  // { batch, revealedBoxes }
+  const removedColliders = [];     // Original colliders removed
+  const removedSolids = [];        // Original solids removed
+  const spawnedSubMeshes = [];     // Sub-block meshes added to subGroup
+  const spawnedSubColliders = [];  // Sub-block colliders pushed into colliders
+  let lastCollidersRef = null;
+  let lastSolidsRef = null;
+  const _box = new THREE.Box3();
+  const _center = new THREE.Vector3();
+  const _size = new THREE.Vector3();
+
+  function hideVisualMesh(mesh) {
+    if (!mesh || mesh.userData._wdHidden) return;
+    mesh.userData._wdHidden = true;
+    hiddenMeshes.push({ mesh, prevVisible: mesh.visible });
+    mesh.visible = false;
+  }
+
+  // If a Classic staticBox was merged into a 24x24 renderBatch, unbatch ONLY that chunk's visual mesh
+  // so destroying one wall reveals the exact breach while neighboring walls remain intact!
+  function unbatchClassicChunkAt(wx, wz) {
+    const cx = Math.floor(wx / 24), cz = Math.floor(wz / 24);
+    for (const child of scene.children) {
+      if (child.userData?.renderBatch && child.visible) {
+        child.geometry.computeBoundingBox();
+        _box.copy(child.geometry.boundingBox);
+        if (_box.min.x <= wx + 2 && _box.max.x >= wx - 2 && _box.min.z <= wz + 2 && _box.max.z >= wz - 2) {
+          child.visible = false;
+          const revealed = [];
+          for (const sb of scene.children) {
+            if (!sb.userData?.staticBox || sb.userData._wdHidden) continue;
+            if (Math.floor(sb.position.x / 24) === cx && Math.floor(sb.position.z / 24) === cz) {
+              sb.visible = true;
+              revealed.push(sb);
+            }
+          }
+          hiddenRenderBatches.push({ batch: child, revealedBoxes: revealed });
+        }
+      }
+    }
+  }
+
+  function cloneSubMaterial(candidates) {
+    const list = Array.isArray(candidates) ? candidates : [candidates];
+    for (const srcMesh of list) {
+      if (!srcMesh) continue;
+      const mat = Array.isArray(srcMesh.material) ? srcMesh.material[0] : srcMesh.material;
+      if (mat && mat.isMaterial && mat.visible !== false && !(mat.transparent && (mat.opacity ?? 1) < 0.2)) {
+        return mat;
+      }
+    }
+    return new THREE.MeshStandardMaterial({ color: 0xa88464, roughness: 0.78 });
+  }
+
+  function destroyInRadius(center, radius, { colliders, solids, gameMode, halfW = 36, halfL = 44, onChanged } = {}) {
+    if (!center || !Number.isFinite(radius) || radius <= 0 || !Array.isArray(colliders) || !Array.isArray(solids)) return 0;
+    subGroup.visible = true;
+    lastCollidersRef = colliders;
+    lastSolidsRef = solids;
+    const cx = center.x, cz = center.z;
+    const hitCols = [];
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (!c || c.isWater || c.water || c.isSdBox || c.oneWayBarrier || c.indestructible) continue;
+      const y0 = c.y0 ?? 0;
+      const y1 = c.y1 ?? 2.8;
+      // Skip floor plates, elevated roofs/catwalks, and massive outer arena perimeter borders!
+      if (y1 <= 0.25 || y0 >= 2.2) continue;
+      if (gameMode !== 'classic') {
+        // Protect outer perimeter walls touching arena edge
+        if (c.hw > 14 || c.hd > 14) continue;
+        if (Math.abs(c.x) + c.hw >= halfW - 0.15 && c.hd > 8) continue;
+        if (Math.abs(c.z) + c.hd >= halfL - 0.15 && c.hw > 8) continue;
+      } else {
+        // Classic mode: protect huge outer perimeter fences & base barriers
+        if (c.hw > 20 || c.hd > 20) continue;
+      }
+      if (circleOverlapsAABB(cx, cz, radius, c.x, c.z, c.hw, c.hd)) {
+        hitCols.push(c);
+      }
+    }
+    if (!hitCols.length) return 0;
+
+    let destroyedSubCount = 0;
+
+    for (const c of hitCols) {
+      const y0 = c.y0 ?? 0;
+      const y1 = c.y1 ?? 2.75;
+      const h = Math.max(0.5, y1 - y0);
+
+      // Locate matching solid mesh(es) in `solids`
+      const matchedSolids = [];
+      for (let i = solids.length - 1; i >= 0; i--) {
+        const m = solids[i];
+        if (!m || !m.geometry || m.userData?.sdBox || m.userData?.oneWayBarrier) continue;
+        if (m.matrixAutoUpdate !== false) m.updateWorldMatrix(true, false);
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        _box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+        _box.getCenter(_center);
+        _box.getSize(_size);
+        // Skip floor planes or huge perimeter walls
+        if (_size.y <= 0.25 || _size.x > 30 || _size.z > 30) continue;
+        if (
+          Math.abs(_center.x - c.x) <= Math.max(0.55, c.hw * 0.55) &&
+          Math.abs(_center.z - c.z) <= Math.max(0.55, c.hd * 0.55) &&
+          _size.x <= c.hw * 2 + 1.2 &&
+          _size.z <= c.hd * 2 + 1.2
+        ) {
+          matchedSolids.push(m);
+          removedSolids.push(m);
+          solids.splice(i, 1);
+          if (gameMode === 'classic' && m.userData?.staticBox) unbatchClassicChunkAt(_center.x, _center.z);
+          hideVisualMesh(m);
+        }
+      }
+
+      // Also hide decorative cap/trim meshes resting strictly inside this destroyed tile footprint!
+      const hiddenDecoMeshes = [];
+      if (matchedSolids.length && matchedSolids[0].parent && matchedSolids[0].parent !== subGroup) {
+        const parentGrp = matchedSolids[0].parent;
+        parentGrp.traverse((ch) => {
+          if (!ch.isMesh || ch.userData._wdHidden || ch.userData.renderBatch || ch.isInstancedMesh) return;
+          if (!ch.geometry) return;
+          if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+          ch.updateWorldMatrix(true, false);
+          _box.copy(ch.geometry.boundingBox).applyMatrix4(ch.matrixWorld);
+          _box.getCenter(_center);
+          _box.getSize(_size);
+          if (_size.x > c.hw * 2 + 0.65 || _size.z > c.hd * 2 + 0.65 || _size.y > h + 1.6) return;
+          if (Math.abs(_center.x - c.x) <= c.hw + 0.2 && Math.abs(_center.z - c.z) <= c.hd + 0.2 && _center.y >= y0 - 0.1 && _center.y <= y1 + 1.2) {
+            hideVisualMesh(ch);
+            hiddenDecoMeshes.push(ch);
+          }
+        });
+      }
+
+      // Remove original collider
+      const cIdx = colliders.indexOf(c);
+      if (cIdx >= 0) {
+        colliders.splice(cIdx, 1);
+        removedColliders.push(c);
+      }
+
+      // Subdivide original block into 4 smaller blocks (2x2 quadrants or 4x1 lengthwise)
+      // If already a tiny sub-block (< 0.75 m half-size), destroy it outright!
+      const alreadySmall = c.isSubBlock && c.hw < 0.75 && c.hd < 0.75;
+      const subMat = cloneSubMaterial([...matchedSolids, ...hiddenDecoMeshes]);
+      const wallColHex = subMat?.color?.getHex?.() ?? 0xb87648;
+      if (alreadySmall) {
+        destroyedSubCount++;
+        const wp = new THREE.Vector3(c.x, y0 + h * 0.5, c.z);
+        fx?.shatterWall?.(wp, [c.hw * 2, h, c.hd * 2], wallColHex, 14);
+        fx?.sparks?.(wp, null, 'wall', 8, 5.2);
+        continue;
+      }
+
+      const subs = subdivideWallFootprint(c);
+      const penRes = matchedSolids[0]?.userData?.penetrationResistance ?? 1.25;
+
+      for (const sb of subs) {
+        if (circleOverlapsAABB(cx, cz, radius, sb.x, sb.z, sb.hw, sb.hd)) {
+          // Inside Mega-Rocket blast radius -> this sub-block shatters & ceases to exist!
+          destroyedSubCount++;
+          const wp = new THREE.Vector3(sb.x, y0 + h * 0.5, sb.z);
+          fx?.shatterWall?.(wp, [sb.hw * 2, h, sb.hd * 2], wallColHex, 16);
+          fx?.sparks?.(wp, null, 'wall', 7, 5.0);
+        } else {
+          // Outside blast radius -> survives as a real smaller solid sub-block!
+          const subGeo = new THREE.BoxGeometry(sb.hw * 2, h, sb.hd * 2);
+          subGeo.computeBoundingBox();
+          subGeo.computeBoundingSphere();
+          const subMesh = new THREE.Mesh(subGeo, subMat);
+          subMesh.position.set(sb.x, y0 + h * 0.5, sb.z);
+          subMesh.castShadow = true;
+          subMesh.receiveShadow = true;
+          subMesh.matrixAutoUpdate = false;
+          subMesh.updateMatrix();
+          subMesh.updateMatrixWorld(true);
+          subMesh.userData.penetrationResistance = penRes;
+          subGroup.add(subMesh);
+          spawnedSubMeshes.push(subMesh);
+          solids.push(subMesh);
+          const subCol = {
+            x: sb.x, z: sb.z,
+            hw: sb.hw, hd: sb.hd,
+            y0, y1,
+            isSubBlock: true,
+          };
+          colliders.push(subCol);
+          spawnedSubColliders.push(subCol);
+        }
+      }
+    }
+
+    if (destroyedSubCount > 0) onChanged?.();
+    return destroyedSubCount;
+  }
+
+  function reset(restoreIntoLive = false) {
+    if (restoreIntoLive) {
+      if (lastSolidsRef) {
+        for (const m of spawnedSubMeshes) {
+          const idx = lastSolidsRef.indexOf(m);
+          if (idx >= 0) lastSolidsRef.splice(idx, 1);
+        }
+        for (const m of removedSolids) {
+          if (!lastSolidsRef.includes(m)) lastSolidsRef.push(m);
+        }
+      }
+      if (lastCollidersRef) {
+        for (const sc of spawnedSubColliders) {
+          const idx = lastCollidersRef.indexOf(sc);
+          if (idx >= 0) lastCollidersRef.splice(idx, 1);
+        }
+        for (const c of removedColliders) {
+          if (!lastCollidersRef.includes(c)) lastCollidersRef.push(c);
+        }
+      }
+    }
+    for (const m of spawnedSubMeshes) {
+      subGroup.remove(m);
+      m.geometry?.dispose?.();
+    }
+    spawnedSubMeshes.length = 0;
+    spawnedSubColliders.length = 0;
+    for (const rec of hiddenMeshes) {
+      rec.mesh.visible = rec.prevVisible;
+      delete rec.mesh.userData._wdHidden;
+    }
+    hiddenMeshes.length = 0;
+    for (const rb of hiddenRenderBatches) {
+      rb.batch.visible = true;
+      for (const sb of rb.revealedBoxes) sb.visible = false;
+    }
+    hiddenRenderBatches.length = 0;
+    removedColliders.length = 0;
+    removedSolids.length = 0;
+  }
+
+  return { destroyInRadius, reset };
+}
