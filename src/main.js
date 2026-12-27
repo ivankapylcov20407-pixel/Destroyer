@@ -389,7 +389,7 @@ function buildBase(sz) {
     zLen = BASE.z1 + 1 - 35.5,
     solidBox = (x, y, z, w, h, d, m) => {
       box(x, y, z, w, h, d, m);
-      colliders.push({ x, z, hw: w / 2 + 0.06, hd: d / 2 + 0.06, y1: y + h / 2 });
+      colliders.push({ x, z, hw: w / 2 + 0.06, hd: d / 2 + 0.06, y1: y + h / 2, indestructible: true });
     };
   // Arena wall: pieces and lintels leave four 3 m gates, spread wide: two inner (x = ±5) and two flank exits (x = ±15).
   for (const sx of [-1, 1]) {
@@ -611,7 +611,7 @@ function target(x, z, sideways, color, enemy, approach, building, y = 0, rotY) {
   }
   scene.add(g, debris);
   const collider = sideways ? { x, z, hw: 0.46, hd: 0.56 } : { x, z, hw: 0.56, hd: 0.46 };
-  Object.assign(collider, { y0: y, y1: y + 1.6 });
+  Object.assign(collider, { y0: y, y1: y + 1.6, indestructible: true });
   colliders.push(collider);
   const item = {
     g,
@@ -790,7 +790,7 @@ function onLadder(x, z) {
 }
 function solidBox(x, y, z, w, h, d, material) {
   box(x, y, z, w, h, d, material);
-  colliders.push({ x, z, hw: w / 2 + 0.06, hd: d / 2 + 0.06, y0: y - h / 2, y1: y + h / 2 });
+  colliders.push({ x, z, hw: w / 2 + 0.06, hd: d / 2 + 0.06, y0: y - h / 2, y1: y + h / 2, indestructible: true });
 }
 function tower(sz, enemy, name) {
   const color = enemy ? 0xe2384d : 0x1677d2,
@@ -808,7 +808,7 @@ function tower(sz, enemy, name) {
   box(0, y + 0.775, fz, TOWER_HALF * 2, 1.55, t, wallMat);
   box(0, y + 2.275, fz, TOWER_HALF * 2, 0.65, t, wallMat);
   for (const s of [-1, 1]) box(s * 2, y + 1.75, fz, 1, 0.4, t, wallMat);
-  colliders.push({ x: 0, z: fz, hw: TOWER_HALF + 0.06, hd: t / 2 + 0.06, y0: y, y1: y + ROOM_H });
+  colliders.push({ x: 0, z: fz, hw: TOWER_HALF + 0.06, hd: t / 2 + 0.06, y0: y, y1: y + ROOM_H, indestructible: true });
   // Back wall with the doorway at the top of the ladder.
   for (const s of [-1, 1]) solidBox(s * 1.65, y + ROOM_H / 2, bz, 1.7, ROOM_H, t, wallMat);
   box(0, y + 2.4, bz, 1.6, 0.4, t, wallMat);
@@ -944,7 +944,7 @@ for (const x of [-16, 16]) {
       box(wx, 1.45, z, 0.3, 0.5, d, wallMat);
     box(wx + s * 0.17, 1.15, 0, 0.04, 0.08, 7, warm, false);
     box(wx + s * 0.17, 2.95, 0, 0.04, 0.1, 7, glow, false);
-    colliders.push({ x: wx, z: 0, hw: 0.21, hd: 3.56, y1: 3.1 });
+    colliders.push({ x: wx, z: 0, hw: 0.21, hd: 3.56, y1: 3.1, indestructible: true });
   }
   box(x, 3.25, 0, 6.4, 0.3, 7.6, roofMat);
   roofTops.push({ x, z: 0, hw: 3.2, hd: 3.8, y1: 3.4 });
@@ -961,7 +961,7 @@ for (const sz of [-1, 1]) {
     const rz = zc + e * 1.1;
     box(0, ROOF_Y + 0.5, rz, 39.7, 1, 0.16, parapetMat);
     box(0, ROOF_Y + 1.03, rz, 39.7, 0.06, 0.2, glow, false);
-    colliders.push({ x: 0, z: rz, hw: 19.5, hd: 0.14, y0: ROOF_Y - 0.2, y1: ROOF_Y + 1 });
+    colliders.push({ x: 0, z: rz, hw: 19.5, hd: 0.14, y0: ROOF_Y - 0.2, y1: ROOF_Y + 1, indestructible: true });
   }
   for (const px of [-17, -11, 11, 17]) {
     solidBox(px, (ROOF_Y - 0.3) / 2, zc, 0.6, ROOF_Y - 0.3, 0.6, parapetMat);
@@ -980,12 +980,12 @@ for (const sz of [-1, 1]) {
     box(s * 2.35, -2, zc, 0.3, 4, 8.5, wallMat);
     box(s * 2.35, 0.4, zc, 0.3, 0.8, 8.5, parapetMat);
     box(s * 2.35, 0.83, zc, 0.34, 0.06, 8.5, glow, false);
-    colliders.push({ x: s * 2.35, z: zc, hw: 0.21, hd: 4.31, y1: 0.8 });
+    colliders.push({ x: s * 2.35, z: zc, hw: 0.21, hd: 4.31, y1: 0.8, indestructible: true });
   }
   box(0, -0.7, sz * 9, 4.4, 1.4, 0.3, wallMat);
   box(0, 0.4, sz * 9, 5, 0.8, 0.3, parapetMat);
   box(0, 0.83, sz * 9, 5.04, 0.06, 0.34, glow, false);
-  colliders.push({ x: 0, z: sz * 9, hw: 2.56, hd: 0.21, y0: -0.5, y1: 0.8 });
+  colliders.push({ x: 0, z: sz * 9, hw: 2.56, hd: 0.21, y0: -0.5, y1: 0.8, indestructible: true });
   riverBlocks.push({ x: 0, z: zc, hw: 2.2, hd: 4.25 });
   const lamp = new THREE.PointLight(0x9fefff, 6, 11);
   lamp.position.set(0, -2.2, sz * 4.5);
@@ -3973,6 +3973,7 @@ const brockAgent = createBrockAgent({
   playerAlive: () => started && !ended && hp > 0 && deadT <= 0 && !transit.active && bastionInvisTime <= 0,
   getJy: () => jy,
   groundAt: (x, z, y) => Math.max(0, groundAt(x, z, y)),
+  groundAtRaw: (x, z, y) => groundAt(x, z, y),
   launchPlayer: (vx, launchVy, vz) => {
     dropDestraBallFor(localUid(), camera.position.x, camera.position.z);
     vy = onGround ? launchVy : Math.min(28, Math.max(vy, 0) * 0.35 + launchVy);
@@ -4055,6 +4056,7 @@ const dinodedAgent = createDinodedAgent({
   notify,
   getJy: () => jy,
   groundAt: (x, z, y) => Math.max(0, groundAt(x, z, y)),
+  groundAtRaw: (x, z, y) => groundAt(x, z, y),
   playerAlive: () => started && !ended && hp > 0 && deadT <= 0 && !transit.active,
   canSeeTarget: (from, to) => !visibility.blocked(from, to) && !smokeObscure(from, to),
   handBombVm: dinoHandBombVm,
@@ -4746,8 +4748,10 @@ function resetMatchTransientState() {
   tesakPostHookWaterSafe = 0;
   sdCombatChargeBoostT = 0;
   restoreSdSpectatedVisual();
-  const sdDeathEl = document.querySelector('#sdDeathCenter');
-  if (sdDeathEl) sdDeathEl.style.display = 'none';
+  for (const sel of ['#sdDeathCenter', '#ballGoalBanner', '#volleyGoalBanner', '#gemBigTimer', '#gemCountdownSplash']) {
+    const el = document.querySelector(sel);
+    if (el) el.style.display = 'none';
+  }
 }
 function shuffleSpawnOrder(n = 10) {
   const arr = Array.from({ length: n }, (_, i) => i);
@@ -5097,7 +5101,7 @@ function restoreClassicArena() {
   document.querySelector('#hud')?.classList.remove('hz-active');
   document.querySelector('.objective').style.display = 'block';
   document.querySelector('#classicScorebar').style.display = 'flex';
-  for (const sel of ['#gemHud', '#bountyHud', '#ballHud', '#hotzoneHud', '#volleyHud', '#showdownHud', '#spectatorHud', '#sdDeathCenter']) {
+  for (const sel of ['#gemHud', '#bountyHud', '#ballHud', '#hotzoneHud', '#volleyHud', '#showdownHud', '#spectatorHud', '#sdDeathCenter', '#ballGoalBanner', '#volleyGoalBanner', '#gemBigTimer', '#gemCountdownSplash']) {
     const el = document.querySelector(sel);
     if (el) el.style.display = 'none';
   }
@@ -7749,7 +7753,7 @@ if (heroStripEl) {
   heroStripEl.addEventListener('wheel', (e) => {
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
       e.preventDefault();
-      heroStripEl.scrollLeft += e.deltaY * 1.35;
+      heroStripEl.scrollLeft += e.deltaY * 2.025; // 1.5x faster horizontal scroll (1.35 * 1.5)
     }
   }, { passive: false });
 }
@@ -8664,6 +8668,25 @@ for (const el of [volInput, sensInput, menuMusicVolInput, menuSfxVolInput, menuS
   el.addEventListener('keydown', (e) => {
     if (e.code !== 'Escape') e.stopPropagation();
   });
+// Ensure idle/patrolling bots never stare straight into a wall right in front of their nose.
+function pickClearYaw(b, desiredYaw, probeDist = 2.0) {
+  const p = b?.g?.position;
+  if (!p) return desiredYaw;
+  const eyeY = p.y + (b.jumpY || 0) + 1.25;
+  const from = new THREE.Vector3(p.x, eyeY, p.z);
+  const to = new THREE.Vector3();
+  const isClear = (yaw) => {
+    to.set(p.x + Math.sin(yaw) * probeDist, eyeY, p.z + Math.cos(yaw) * probeDist);
+    return !visibility.blocked(from, to);
+  };
+  if (isClear(desiredYaw)) return desiredYaw;
+  const offsets = [1.05, -1.05, 1.9, -1.9, 2.6, -2.6, Math.PI];
+  for (const off of offsets) {
+    const cand = desiredYaw + off;
+    if (isClear(cand)) return cand;
+  }
+  return desiredYaw + Math.PI;
+}
 function turnBot(b, angle, dt) {
   const delta = Math.atan2(Math.sin(angle - b.g.rotation.y), Math.cos(angle - b.g.rotation.y));
   b.g.rotation.y += THREE.MathUtils.clamp(delta, -2.5 * dt, 2.5 * dt);
@@ -14161,7 +14184,7 @@ function update(dt) {
             const angDiff = Math.abs(Math.atan2(Math.sin(tactYaw - moveYaw), Math.cos(tactYaw - moveYaw)));
             if (angDiff < 0.96) desiredYaw = tactYaw;
           }
-          turnBot(b, desiredYaw, dt * (carryingBallNow ? 3.8 : b.heroBot ? 2.8 : 1.8));
+          turnBot(b, pickClearYaw(b, desiredYaw, 1.9), dt * (carryingBallNow ? 3.8 : b.heroBot ? 2.8 : 1.8));
         }
         if (dist <= step) {
           const moved = moveBotWithCollision(b, dx, dz);
@@ -14186,7 +14209,7 @@ function update(dt) {
         // Arrived at last-seen spot: Hero Bots keep a tight focused check on the target sector instead of spinning 83 deg away!
         const baseYaw = b.heroBot && isBrawlMode() ? computeHeroTacticalYaw() : b.searchYaw;
         const sweepAmp = b.heroBot && isBrawlMode() ? 0.35 : 1.45;
-        turnBot(b, baseYaw + Math.sin(b.phase * 1.6) * sweepAmp, dt * 1.6);
+        turnBot(b, pickClearYaw(b, baseYaw + Math.sin(b.phase * 1.6) * sweepAmp, 2.0), dt * 1.8);
         b.investigateT = (b.investigateT || 0) + dt;
         if (b.investigateT >= 1.8) {
           b.aggro = 0;
@@ -14198,10 +14221,43 @@ function update(dt) {
           b.path = [];
         }
       } else if (!engaged && b.heroBot && gameMode === 'gemgrab') {
-        // Holding position (e.g. behind base wall during 10-gem countdown or waiting for gem): stay locked on last-seen / gems / mid!
-        turnBot(b, computeHeroTacticalYaw(), dt * 1.65);
+        // Holding position (e.g. behind base wall during 10-gem countdown or waiting for gem): stay locked on open sightline!
+        turnBot(b, pickClearYaw(b, computeHeroTacticalYaw(), 2.0), dt * 1.8);
       } else if (!engaged && b.role === 'guard' && b.guardPost && Math.hypot(p.x - b.guardPost.x, p.z - b.guardPost.z) < 1.5)
-        turnBot(b, (S > 0 ? Math.PI : 0) + Math.sin(b.phase * 0.35 + b.index) * 0.85, dt);
+        turnBot(b, pickClearYaw(b, (S > 0 ? Math.PI : 0) + Math.sin(b.phase * 0.35 + b.index) * 0.85, 2.2), dt * 1.5);
+      else if (!engaged && !waypoint) {
+        // Never leave an idle bot staring into a wall — turn toward the clearest corridor and re-path.
+        const openYaw = pickClearYaw(b, b.g.rotation.y, 2.2);
+        if (Math.abs(Math.atan2(Math.sin(openYaw - b.g.rotation.y), Math.cos(openYaw - b.g.rotation.y))) > 0.25) {
+          turnBot(b, openYaw, dt * 2.2);
+          if ((b.repath || 0) > 0.25) b.repath = 0.1;
+        }
+      }
+
+      // Sustained anti-stuck recovery: if a bot trying to move stays pinned near a wall for > 0.75 s,
+      // step outward along the clearest direction and force a fresh path!
+      if (!engaged && !b.holdWait && !b.climb && (b.stunTime || 0) <= 0 && (b.blindTime || 0) <= 0) {
+        if (b._progX === undefined) { b._progX = p.x; b._progZ = p.z; b._progT = 0; }
+        if (Math.hypot(p.x - b._progX, p.z - b._progZ) > 0.72) {
+          b._progX = p.x; b._progZ = p.z; b._progT = 0;
+        } else {
+          b._progT = (b._progT || 0) + dt;
+          if (b._progT > 0.75) {
+            const escapeYaw = pickClearYaw(b, b.g.rotation.y + Math.PI * 0.5 * (b.index % 2 ? 1 : -1), 2.4);
+            moveBotWithCollision(b, Math.sin(escapeYaw) * 0.65, Math.cos(escapeYaw) * 0.65);
+            turnBot(b, escapeYaw, dt * 5.0);
+            b.path = [];
+            b.repath = 0;
+            b.stuckTimer = 0;
+            b._progX = p.x;
+            b._progZ = p.z;
+            b._progT = 0;
+            b.gemSweepTarget = null;
+          }
+        }
+      } else {
+        b._progT = 0;
+      }
 
       // Soft anti-clumping separation between Hero Bots so Barley, 6luX4, and Nova NEVER stand in the same pixel!
       if (b.heroBot) {

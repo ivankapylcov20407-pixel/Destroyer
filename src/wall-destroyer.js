@@ -67,27 +67,23 @@ export function createWallDestroyer(scene, fx) {
     if ('castShadow' in mesh) mesh.castShadow = false;
   }
 
-  // If a Classic staticBox was merged into a 24x24 renderBatch, unbatch ONLY that chunk's visual mesh
-  // so destroying one wall reveals the exact breach while neighboring walls remain intact!
-  function unbatchClassicChunkAt(wx, wz) {
-    const cx = Math.floor(wx / 24), cz = Math.floor(wz / 24);
-    for (const child of scene.children) {
-      if (child.userData?.renderBatch && child.visible) {
-        child.geometry.computeBoundingBox();
-        _box.copy(child.geometry.boundingBox);
-        if (_box.min.x <= wx + 2 && _box.max.x >= wx - 2 && _box.min.z <= wz + 2 && _box.max.z >= wz - 2) {
-          child.visible = false;
-          const revealed = [];
-          for (const sb of scene.children) {
-            if (!sb.userData?.staticBox || sb.userData._wdHidden) continue;
-            if (Math.floor(sb.position.x / 24) === cx && Math.floor(sb.position.z / 24) === cz) {
-              sb.visible = true;
-              revealed.push(sb);
-            }
-          }
-          hiddenRenderBatches.push({ batch: child, revealedBoxes: revealed });
-        }
+  // Unbatch ONLY the exact renderBatch(es) that contain this Classic staticBox,
+  // revealing all of their sibling sourceBoxes so NO neighboring floor/wall/building disappears!
+  function unbatchClassicMesh(solidMesh) {
+    const refs = solidMesh?.userData?.renderBatchRefs;
+    if (!Array.isArray(refs) || !refs.length) return;
+    for (const batch of refs) {
+      if (!batch || !batch.visible || batch.userData._wdUnbatched) continue;
+      batch.userData._wdUnbatched = true;
+      batch.visible = false;
+      const revealed = [];
+      const srcs = batch.userData.sourceBoxes || [];
+      for (const sb of srcs) {
+        if (!sb || sb.userData._wdHidden) continue;
+        sb.visible = true;
+        revealed.push(sb);
       }
+      hiddenRenderBatches.push({ batch, revealedBoxes: revealed });
     }
   }
 
@@ -115,16 +111,17 @@ export function createWallDestroyer(scene, fx) {
       if (!c || c.isWater || c.water || c.isSdBox || c.oneWayBarrier || c.indestructible) continue;
       const y0 = c.y0 ?? 0;
       const y1 = c.y1 ?? 2.8;
-      // Skip floor plates, elevated roofs/catwalks, and massive outer arena perimeter borders!
-      if (y1 <= 0.25 || y0 >= 2.2) continue;
+      // Skip floor plates, underground/tunnel parts, elevated roofs/catwalks, and massive outer arena perimeter borders!
+      if (y1 <= 0.25 || y0 < -0.1 || y0 >= 2.2) continue;
       if (gameMode !== 'classic') {
         // Protect outer perimeter walls touching arena edge
         if (c.hw > 14 || c.hd > 14) continue;
         if (Math.abs(c.x) + c.hw >= halfW - 0.15 && c.hd > 8) continue;
         if (Math.abs(c.z) + c.hd >= halfL - 0.15 && c.hw > 8) continue;
       } else {
-        // Classic mode: protect huge outer perimeter fences & base barriers
-        if (c.hw > 20 || c.hd > 20) continue;
+        // Classic mode: protect outer perimeter fences, bases, bridge/tunnel parapets & tower columns
+        if (c.hw > 14 || c.hd > 14) continue;
+        if (Math.abs(c.z) >= 34.5) continue;
       }
       if (circleOverlapsAABB(cx, cz, radius, c.x, c.z, c.hw, c.hd)) {
         hitCols.push(c);
@@ -151,7 +148,8 @@ export function createWallDestroyer(scene, fx) {
         _box.getCenter(_center);
         _box.getSize(_size);
         // Skip floor planes or huge perimeter walls
-        if (_size.y <= 0.25 || _size.x > 30 || _size.z > 30) continue;
+        if (_size.y <= 0.25 || _size.x > 24 || _size.z > 24) continue;
+        if (gameMode === 'classic' && (_box.min.y < -0.15 || _box.min.y >= 2.2)) continue;
         if (
           Math.abs(_center.x - c.x) <= Math.max(0.55, c.hw * 0.55) &&
           Math.abs(_center.z - c.z) <= Math.max(0.55, c.hd * 0.55) &&
@@ -161,17 +159,21 @@ export function createWallDestroyer(scene, fx) {
           matchedSolids.push(m);
           removedSolids.push(m);
           solids.splice(i, 1);
-          if (gameMode === 'classic' && m.userData?.staticBox) unbatchClassicChunkAt(_center.x, _center.z);
+          if (gameMode === 'classic' && m.userData?.staticBox) unbatchClassicMesh(m);
           hideVisualMesh(m);
         }
       }
 
+      // Skip breaking classic structural collider if no visual wall solid matched it (prevents invisible holes).
+      if (gameMode === 'classic' && !matchedSolids.length && !c.isSubBlock) continue;
+
       // Also hide decorative cap/trim meshes resting strictly inside this destroyed tile footprint!
+      // NEVER scan all of scene.children in Classic mode (would hide ramps, floors, parapets, ladders & lights!).
       const hiddenDecoMeshes = [];
-      if (matchedSolids.length && matchedSolids[0].parent && matchedSolids[0].parent !== subGroup) {
+      if (matchedSolids.length && matchedSolids[0].parent && matchedSolids[0].parent !== subGroup && matchedSolids[0].parent !== scene) {
         const parentGrp = matchedSolids[0].parent;
         // If parent is a small prop group (e.g. barrel, cactus, tire stack, log fence), hide the whole prop in O(1)!
-        if (parentGrp !== scene && parentGrp.children.length <= 16 && !parentGrp.name) {
+        if (parentGrp.children.length <= 16 && !parentGrp.name) {
           hideVisualMesh(parentGrp);
           for (const ch of parentGrp.children) {
             if (ch.isMesh) hiddenDecoMeshes.push(ch);
@@ -309,6 +311,7 @@ export function createWallDestroyer(scene, fx) {
     hiddenMeshes.length = 0;
     for (const rb of hiddenRenderBatches) {
       rb.batch.visible = true;
+      delete rb.batch.userData._wdUnbatched;
       for (const sb of rb.revealedBoxes) sb.visible = false;
     }
     hiddenRenderBatches.length = 0;

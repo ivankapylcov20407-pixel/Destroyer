@@ -147,7 +147,7 @@ export const HUD_HTML = `<div id="hud">
                 <div id="sdSoloLobby" style="display:block;margin-top:8px"><div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:#4ade80;margin-bottom:6px">УЧАСТНИКИ СТОЛКНОВЕНИЯ (10 ЯЧЕЕК · БОТЫ СО СЛУЧАЙНЫМИ ГЕРОЯМИ)</div><div id="sdSoloSlots" style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px"></div></div>
               </div>
               <div class="mode-map-preview-wrap">
-                <canvas id="modeMapPreview" width="150" height="236" aria-label="Мини-карта выбранного режима"></canvas>
+                <canvas id="modeMapPreview" width="300" height="472" aria-label="Мини-карта выбранного режима"></canvas>
                 <small id="modeMapTitle">СТОЛКНОВЕНИЕ · КИСЛОТНЫЕ ОЗЁРА</small>
               </div>
             </div>
