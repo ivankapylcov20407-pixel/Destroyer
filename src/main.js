@@ -162,7 +162,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 import { zoomFov, spreadOffset, findPath, shotgunPelletDamage, shotgunPattern } from './combat-utils.js';
-import { sound, unlockAudio, setVolume, setJet, setListener, suspendAudio, resumeAudio, footstep, setFootstepLevels, setHearing, startMenuMusic, stopMenuMusic } from './sound.js';
+import { sound, unlockAudio, setVolume, setMusicVolume, setSfxVolume, setStepsVolume, setShotsVolume, setJet, setListener, suspendAudio, resumeAudio, footstep, setFootstepLevels, setHearing, startMenuMusic, stopMenuMusic } from './sound.js';
 import { createEffects } from './effects.js';
 import { createMedkits, createBoostPickup } from './pickups.js';
 import { createHealFx, createSpeedFx } from './heal-fx.js';
@@ -8333,12 +8333,45 @@ function updateTacticalMap(dt = 0.016) {
 }
 let mouseSens = 0.0006;
 const volInput = document.querySelector('#vol'),
-  sensInput = document.querySelector('#sens');
+  sensInput = document.querySelector('#sens'),
+  menuMusicVolInput = document.querySelector('#menuMusicVol'),
+  menuSfxVolInput = document.querySelector('#menuSfxVol'),
+  menuStepsVolInput = document.querySelector('#menuStepsVol'),
+  menuShotsVolInput = document.querySelector('#menuShotsVol'),
+  pauseMusicVolInput = document.querySelector('#pauseMusicVol'),
+  pauseSfxVolInput = document.querySelector('#pauseSfxVol'),
+  pauseStepsVolInput = document.querySelector('#pauseStepsVol'),
+  pauseShotsVolInput = document.querySelector('#pauseShotsVol');
 function applySettings() {
   const v = +volInput.value,
-    s = +sensInput.value;
+    s = +sensInput.value,
+    musicVol = menuMusicVolInput ? +menuMusicVolInput.value : 100,
+    sfxVol = menuSfxVolInput ? +menuSfxVolInput.value : 100,
+    stepsVol = menuStepsVolInput ? +menuStepsVolInput.value : 100,
+    shotsVol = menuShotsVolInput ? +menuShotsVolInput.value : 100;
   setVolume(v / 100);
+  setMusicVolume(musicVol / 100);
+  setSfxVolume(sfxVol / 100);
+  setStepsVolume(stepsVol / 100);
+  setShotsVolume(shotsVol / 100);
   setFootstepLevels(+ownStepInput.value / 100, +worldStepInput.value / 100);
+  if (pauseMusicVolInput) pauseMusicVolInput.value = musicVol;
+  if (pauseSfxVolInput) pauseSfxVolInput.value = sfxVol;
+  if (pauseStepsVolInput) pauseStepsVolInput.value = stepsVol;
+  if (pauseShotsVolInput) pauseShotsVolInput.value = shotsVol;
+  for (const [id, val] of [
+    ['#menuMusicVolVal', `${musicVol}%`],
+    ['#menuSfxVolVal', `${sfxVol}%`],
+    ['#menuStepsVolVal', `${stepsVol}%`],
+    ['#menuShotsVolVal', `${shotsVol}%`],
+    ['#pauseMusicVolVal', `${musicVol}%`],
+    ['#pauseSfxVolVal', `${sfxVol}%`],
+    ['#pauseStepsVolVal', `${stepsVol}%`],
+    ['#pauseShotsVolVal', `${shotsVol}%`],
+  ]) {
+    const el = document.querySelector(id);
+    if (el) el.textContent = val;
+  }
   document.querySelector('#ownStepVal').textContent = ownStepInput.value + '%';
   document.querySelector('#worldStepVal').textContent = worldStepInput.value + '%';
   mouseSens = (0.0006 * s) / 10;
@@ -8352,15 +8385,50 @@ function applySettings() {
   document.querySelector('#volVal').textContent = `${v}%`;
   document.querySelector('#sensVal').textContent = (s / 10).toFixed(1);
   try {
-    localStorage.setItem('destroyer-settings', JSON.stringify({ vol: v, sens: s, ownStep: +ownStepInput.value, worldStep: +worldStepInput.value, mapEnabled: mapEnabledInput.checked, mapRadius: +mapRadiusInput.value }));
+    localStorage.setItem('destroyer-settings', JSON.stringify({
+      vol: v,
+      sens: s,
+      musicVol,
+      sfxVol,
+      stepsVol,
+      shotsVol,
+      ownStep: +ownStepInput.value,
+      worldStep: +worldStepInput.value,
+      mapEnabled: mapEnabledInput.checked,
+      mapRadius: +mapRadiusInput.value,
+    }));
   } catch {}
 }
 if (savedSettings.vol !== undefined) volInput.value = savedSettings.vol;
 if (savedSettings.sens !== undefined) sensInput.value = savedSettings.sens;
+if (savedSettings.musicVol !== undefined && menuMusicVolInput) menuMusicVolInput.value = savedSettings.musicVol;
+if (savedSettings.sfxVol !== undefined && menuSfxVolInput) menuSfxVolInput.value = savedSettings.sfxVol;
+if (savedSettings.stepsVol !== undefined && menuStepsVolInput) menuStepsVolInput.value = savedSettings.stepsVol;
+if (savedSettings.shotsVol !== undefined && menuShotsVolInput) menuShotsVolInput.value = savedSettings.shotsVol;
 if (savedSettings.ownStep !== undefined) ownStepInput.value = savedSettings.ownStep;
 if (savedSettings.worldStep !== undefined) worldStepInput.value = savedSettings.worldStep;
 if (savedSettings.mapEnabled !== undefined) mapEnabledInput.checked = !!savedSettings.mapEnabled;
 if (Number.isFinite(savedSettings.mapRadius) && savedSettings.mapRadius !== 45) mapRadiusInput.value = Math.min(140,Math.max(30,savedSettings.mapRadius));
+const bindAudioPair = (menuEl, pauseEl, previewFn) => {
+  if (menuEl) {
+    menuEl.oninput = () => {
+      if (pauseEl) pauseEl.value = menuEl.value;
+      applySettings();
+    };
+    if (previewFn) menuEl.onchange = () => { unlockAudio(); previewFn(); };
+  }
+  if (pauseEl) {
+    pauseEl.oninput = () => {
+      if (menuEl) menuEl.value = pauseEl.value;
+      applySettings();
+    };
+    if (previewFn) pauseEl.onchange = () => { unlockAudio(); previewFn(); };
+  }
+};
+bindAudioPair(menuMusicVolInput, pauseMusicVolInput, () => { if (!started && !ended) startMenuMusic(); });
+bindAudioPair(menuSfxVolInput, pauseSfxVolInput, () => sound('gemPickup'));
+bindAudioPair(menuStepsVolInput, pauseStepsVolInput, () => footstep('hard', null, 1, false));
+bindAudioPair(menuShotsVolInput, pauseShotsVolInput, () => sound('pistol'));
 volInput.oninput = sensInput.oninput = ownStepInput.oninput = worldStepInput.oninput = mapRadiusInput.oninput = applySettings;
 mapEnabledInput.onchange = applySettings;
 volInput.onchange = () => {
@@ -8375,7 +8443,7 @@ const graphicsSelect = document.querySelector('#graphicsMode');
 graphicsSelect.value = graphicsName;
 graphicsSelect.onchange = () => applyGraphics(graphicsSelect.value);
 graphicsSelect.addEventListener('keydown', e => { if (e.code !== 'Escape') e.stopPropagation(); });
-for (const el of [volInput, sensInput])
+for (const el of [volInput, sensInput, menuMusicVolInput, menuSfxVolInput, menuStepsVolInput, menuShotsVolInput, pauseMusicVolInput, pauseSfxVolInput, pauseStepsVolInput, pauseShotsVolInput].filter(Boolean))
   el.addEventListener('keydown', (e) => {
     if (e.code !== 'Escape') e.stopPropagation();
   });

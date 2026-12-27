@@ -28,7 +28,7 @@ export function footstep(surface = 'grass', pos = null, intensity = 1, world = f
   if (played) { audioStats.steps++; if (world) audioStats.worldSteps++; audioStats.lastStep = type; }
   return played;
 }
-export function soundDiagnostics() { return { ...audioStats, voices, stepVoices, hearing:hearingLevel,gameplayGain:gameplayBus?.gain.value??hearingLevel,master,lastRoute,loadedSteps: [...buffers.keys()].filter(k => k.startsWith('step-') && buffers.get(k)).length }; }
+export function soundDiagnostics() { return { ...audioStats, voices, stepVoices, hearing:hearingLevel,gameplayGain:gameplayBus?.gain.value??hearingLevel,master,musicVolume,sfxVolume,stepsVolume,shotsVolume,lastRoute,loadedSteps: [...buffers.keys()].filter(k => k.startsWith('step-') && buffers.get(k)).length }; }
 const levels = {
   pistol: 0.3,
   deagle: 0.44,
@@ -112,7 +112,25 @@ const SPECS = {
 };
 export const MAX_VOICES = 32;
 let master = 1,
+  musicVolume = 1,
+  sfxVolume = 1,
+  stepsVolume = 1,
+  shotsVolume = 1,
   voices = 0;
+const MENU_MUSIC_BASE_GAIN = 0.24;
+const SHOT_SOUNDS = new Set([
+  'pistol',
+  'deagle',
+  'rifle',
+  'sniper',
+  'shotgun',
+  'lmg',
+  'silenced',
+  'echoBowFire',
+  'neonLaserTick',
+  'missileLaunch',
+  'megaRocketLaunch',
+]);
 
 function ensure() {
   context ||= new (window.AudioContext || window.webkitAudioContext)();
@@ -133,6 +151,31 @@ function ensure() {
 export function setVolume(v) {
   master = Math.max(0, Number(v) || 0);
   if (bus) bus.gain.setTargetAtTime(master, context.currentTime, 0.02);
+}
+
+export function setMusicVolume(v) {
+  musicVolume = Math.max(0, Math.min(1.5, Number(v) || 0));
+  if (menuMusicNode && context) {
+    const t = context.currentTime;
+    const target = musicVolume <= 0 ? 0.0001 : MENU_MUSIC_BASE_GAIN * musicVolume;
+    menuMusicNode.g.gain.cancelScheduledValues(t);
+    menuMusicNode.g.gain.setTargetAtTime(target, t, 0.03);
+  }
+}
+
+export function setSfxVolume(v) {
+  sfxVolume = Math.max(0, Math.min(1.5, Number(v) || 0));
+  if (jetNode && context) {
+    jetNode.g.gain.setTargetAtTime(0.2 * sfxVolume, context.currentTime, 0.03);
+  }
+}
+
+export function setStepsVolume(v) {
+  stepsVolume = Math.max(0, Math.min(1.5, Number(v) || 0));
+}
+
+export function setShotsVolume(v) {
+  shotsVolume = Math.max(0, Math.min(1.5, Number(v) || 0));
 }
 
 export function unlockAudio() {
@@ -620,6 +663,10 @@ export function activeVoices() {
 export function sound(type, pos, mul = 1, options = {}) {
   if (!context || context.state !== 'running' || master <= 0 || voices >= MAX_VOICES) return false;
   const isStep = type.startsWith('step-');
+  const isStepCategory = isStep || type === 'step';
+  const isShot = !isStepCategory && SHOT_SOUNDS.has(type);
+  const categoryMul = isStepCategory ? stepsVolume : isShot ? shotsVolume : sfxVolume;
+  if (categoryMul <= 0) return false;
   if (isStep && (stepVoices >= 12 || voices >= MAX_VOICES - 6)) return false;
   // Don't replace missing/loading foley with the old tonal synthesis.
   if (isStep && !buffers.get(type)) return false;
@@ -665,7 +712,7 @@ export function sound(type, pos, mul = 1, options = {}) {
   src.buffer = usePistolWavForDeagle ? buffers.get('pistol') : (buffers.get(type) || synthBuffer(type));
   if (isStep) src.playbackRate.value = 0.94 + Math.random() * 0.12;
   else if (usePistolWavForDeagle) src.playbackRate.value = 0.98 + Math.random() * 0.04;
-  g.gain.value = (isStep ? (pos ? 0.42 : 0.06) : (levels[type] || 0.12)) * mul * spatialAtt;
+  g.gain.value = (isStep ? (pos ? 0.42 : 0.06) : (levels[type] || 0.12)) * mul * spatialAtt * categoryMul;
   src.connect(g);
   const cleanupNodes = [src, g];
   let out = g;
@@ -750,7 +797,7 @@ export function setJet(on) {
     f.frequency.value = 820;
     const g = context.createGain();
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(0.2, t + 0.15);
+    g.gain.linearRampToValueAtTime(0.2 * sfxVolume, t + 0.15);
     src.connect(f).connect(g).connect(gameplayBus);
     src.start();
     jetNode = { src, g };
@@ -852,8 +899,9 @@ export function startMenuMusic() {
     src.loop = true;
     const g = context.createGain();
     const t = context.currentTime;
+    const targetGain = musicVolume <= 0 ? 0.0001 : MENU_MUSIC_BASE_GAIN * musicVolume;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.24, t + 0.8);
+    g.gain.linearRampToValueAtTime(targetGain, t + 0.8);
     src.connect(g).connect(bus);
     src.start();
     menuMusicNode = { src, g };

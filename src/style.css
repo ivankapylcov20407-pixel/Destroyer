@@ -400,3 +400,14 @@
 .ability>div{min-width:0;flex:1}
 .hint{max-width:390px;font-size:9.5px;line-height:1.45;letter-spacing:.05em}
 @media(max-width:560px){.weapon{min-width:155px;max-width:210px;padding:7px 9px}.weapon strong{font-size:12px}.ability{min-width:165px;max-width:205px;bottom:102px;padding:7px 9px}.ability.ability-e,.ability.ultimate{bottom:162px}.ability.ultimate.has-e{bottom:222px}}
+
+/* Main menu audio settings panel */
+#intro .intro-audio{margin:8px 0 12px;padding:10px 14px;border-radius:12px;background:rgba(13,26,42,.78);border:1px solid rgba(114,230,212,.25);text-align:left}
+#intro .intro-audio-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:11px;font-weight:800;letter-spacing:.14em;color:#8ff4df}
+#intro .intro-audio-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#intro .intro-audio-grid label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;letter-spacing:.08em;color:#b8ccde}
+#intro .intro-audio-grid label span{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#intro .intro-audio-grid label b{color:#fff;font-variant-numeric:tabular-nums}
+#intro .intro-audio-grid input[type="range"]{width:100%;margin:0;accent-color:#5eead4;cursor:pointer}
+@media(max-width:760px){#intro .intro-audio-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+@media(max-width:460px){#intro .intro-audio-grid{grid-template-columns:1fr}}
