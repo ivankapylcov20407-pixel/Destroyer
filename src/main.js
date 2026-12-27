@@ -6738,7 +6738,7 @@ function shoot(burstStep = false) {
     return;
   }
   const isMovingShot = playerMoving || !onGround || keys.KeyW || keys.KeyS || keys.KeyA || keys.KeyD;
-  if(selected===7||selected===8){if(selected===7)ammo[7]--;stats.shots++;playerSound(selected===7?'lmg':'knife',selected===7?34:4);recoil=selected===7?.072:0;if(selected===8)knifeSwing=.42;const lmgSpread=selected===7&&isMovingShot?.026*lastSpreadScale:0;const hit=expansion.fire(selected,lmgSpread);const bDir=camera.getWorldDirection(new THREE.Vector3());damageBushesSeg(camera.position,camera.position.clone().addScaledVector(bDir,selected===8?3.2:65),weapons[selected].damage);if(hit.hit){stats.hits++;sound(hit.killed?'kill':'hitmark');}if(selected===7)applyAimKick(.0144);if(selected===7&&ammo[7]===0)startReload();updateObjectives();updateWeapon();return; }
+  if(selected===7||selected===8){if(selected===7)ammo[7]--;stats.shots++;playerSound(selected===7?'lmg':'knife',selected===7?34:4);recoil=selected===7?.072:0;if(selected===8)knifeSwing=.42;const lmgSpread=selected===7&&isMovingShot?.026*lastSpreadScale:0;const hit=expansion.fire(selected,lmgSpread);const bDir=camera.getWorldDirection(new THREE.Vector3());damageBushesSeg(camera.position,camera.position.clone().addScaledVector(bDir,selected===8?3.2:65),weapons[selected].damage);if(selected===8){if(hit.hitBody)sound('knifeHitBody');else if(hit.hitWall)sound('knifeHitWall');}if(hit.hit){stats.hits++;sound(hit.killed?'kill':'hitmark');}if(selected===7)applyAimKick(.0144);if(selected===7&&ammo[7]===0)startReload();updateObjectives();updateWeapon();return; }
   ammo[selected]--;
   stats.shots++;
   const crossEl = document.querySelector('#cross');
@@ -11997,6 +11997,20 @@ function update(dt) {
   }
   if (playerShield > 0) playerShield = deadT > 0 ? 0 : Math.max(0, playerShield - dt);
   if (spawnInvuln > 0) spawnInvuln = deadT > 0 ? 0 : Math.max(0, spawnInvuln - dt);
+  // Passive out-of-combat regeneration in all modes:
+  // Showdown: 3.3 s without taking damage -> +7% Max HP / sec; all other modes: 4.0 s without taking damage -> +7% Max HP / sec.
+  const passiveRegenDelayMs = gameMode === 'showdown' ? 3300 : 4000;
+  if (!(gameMode === 'showdown' && sdEliminated) && hp > 0 && deadT <= 0 && hp < playerMaxHp() && (performance.now() - lastDamageAt) >= passiveRegenDelayMs) {
+    hp = Math.min(playerMaxHp(), hp + playerMaxHp() * 0.07 * dt);
+    updateHp();
+    sdRegenFxT = Math.max(0, sdRegenFxT - dt);
+    if (sdRegenFxT <= 0) {
+      sdRegenFxT = 1.0;
+      healFx.burst(0.32);
+    }
+  } else {
+    sdRegenFxT = 0;
+  }
   if (!isBrawlMode()) {
     const kit = medkits.update(dt, camera.position, hp > 0 && hp < playerMaxHp());
     if (kit) pickMedkit(kit);
@@ -12017,18 +12031,6 @@ function update(dt) {
     window._wasCarryingGift = hasGiftNow;
   } else if (gameMode === 'showdown') {
     const sds = showdownMode.update(dt);
-    // Showdown passive out-of-combat regeneration: 3.3 s (-0.7 s) without taking damage -> +7% Max HP per second!
-    if (!sdEliminated && hp > 0 && deadT <= 0 && hp < playerMaxHp() && (performance.now() - lastDamageAt) >= 3300) {
-      hp = Math.min(playerMaxHp(), hp + playerMaxHp() * 0.07 * dt);
-      updateHp();
-      sdRegenFxT = Math.max(0, sdRegenFxT - dt);
-      if (sdRegenFxT <= 0) {
-        sdRegenFxT = 1.0;
-        healFx.burst(0.32);
-      }
-    } else {
-      sdRegenFxT = 0;
-    }
     if (sds) {
       const aliveFighters = [];
       if (!sdEliminated && hp > 0 && deadT <= 0) {
@@ -13206,10 +13208,11 @@ function update(dt) {
         b.g.rotation.x = 0;
         if (b.hp) b.hp.visible = true;
       }
-      // Showdown passive regeneration for bots: 4 s out of damage -> +7% Max HP / sec!
-      if (gameMode === 'showdown') {
+      // Passive out-of-combat regeneration for bots: 3.3 s in Showdown, 4.0 s in all other modes -> +7% Max HP / sec!
+      {
         const bMaxSd = b.maxHealth || PLAYER_MAX_HP;
-        if (b.health < bMaxSd && (performance.now() - (b.lastHurtAt || 0)) >= 3300) {
+        const botRegenDelayMs = gameMode === 'showdown' ? 3300 : 4000;
+        if (b.health < bMaxSd && (performance.now() - (b.lastHurtAt || 0)) >= botRegenDelayMs) {
           b.health = Math.min(bMaxSd, b.health + bMaxSd * 0.07 * dt);
           b.fg.scale.x = Math.max(0.001, b.health / bMaxSd);
           b.fg.position.x = -(1 - b.health / bMaxSd) * 0.48;

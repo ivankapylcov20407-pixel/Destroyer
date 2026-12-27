@@ -6,7 +6,7 @@ let hearingLevel=1,lastRoute=null;
 export function setHearing(v){hearingLevel=Math.max(0,Math.min(1,Number(v)||0));if(gameplayBus)gameplayBus.gain.value=hearingLevel;}
 const buffers = new Map();
 const synth = new Map();
-const files = { pistol: 'pistol.wav', rifle: 'rifle.wav', sniper: 'sniper.wav', hit: 'hit.wav', shotgun:'shotgun.wav',knife:'knife.wav',lmg:'lmg.wav',scan:'scan.wav',flashbang:'flashbang.wav' };
+const files = { pistol: 'pistol.wav', rifle: 'rifle.wav', sniper: 'sniper.wav', hit: 'hit.wav', shotgun:'shotgun.wav',lmg:'lmg.wav',scan:'scan.wav',flashbang:'flashbang.wav' };
 for (const surface of ['grass', 'hard', 'metal'])
   for (let i = 1; i <= 6; i++) files[`step-${surface}-${i}`] = `step-${surface}-${i}.wav`;
 let ownStepLevel = 0.8, worldStepLevel = 1, stepVoices = 0;
@@ -35,7 +35,10 @@ const levels = {
   rifle: 0.34,
   sniper: 0.42,
   shotgun: 0.36,
-  knife:.16,lmg:.3,scan:.2,flashbang:1,
+  knife: 0.38,
+  knifeHitWall: 0.44,
+  knifeHitBody: 0.50,
+  lmg: .3, scan: .2, flashbang: 1,
   hit: 0.62,
   step: 0.0525,
   jump: 0.0675,
@@ -220,6 +223,62 @@ function synthBuffer(type) {
       prev = lp;
       ph += (2 * Math.PI * (240 - 130 * p)) / sr;
       d[i] = Math.tanh((hp * 1.65 * puffEnv + Math.sin(ph) * 0.45 * Math.pow(1 - p, 7) + white * 0.45 * clickEnv));
+    }
+    synth.set(type, buf);
+    return buf;
+  }
+  if (type === 'knife' || type === 'knifeHitWall' || type === 'knifeHitBody') {
+    const duration = type === 'knife' ? 0.16 : type === 'knifeHitWall' ? 0.24 : 0.20;
+    const n = Math.ceil(sr * duration), buf = context.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    let lp1 = 0, lp2 = 0, hp = 0, prevW = 0, prevLp = 0;
+    let ph1 = 0, ph2 = 0, ph3 = 0, ph4 = 0;
+    for (let i = 0; i < n; i++) {
+      const p = i / n, t = i / sr, white = Math.random() * 2 - 1;
+      hp = 0.86 * (hp + white - prevW);
+      prevW = white;
+      if (type === 'knife') {
+        // Sharp tactical steel-blade air cut (tight high-frequency sweep + subtle cold-steel glint, zero dull broom mud).
+        const env = (p < 0.24 ? Math.pow(p / 0.24, 0.75) : Math.pow(1 - (p - 0.24) / 0.76, 2.4));
+        const sweepHz = 4400 * Math.pow(0.34, p);
+        const aCut = Math.min(1, (2 * Math.PI * sweepHz) / sr);
+        lp1 += aCut * (hp - lp1);
+        const band = lp1 - prevLp;
+        prevLp = lp1 * 0.72;
+        ph1 += (2 * Math.PI * (3180 - 620 * p)) / sr;
+        ph2 += (2 * Math.PI * (5240 - 980 * p)) / sr;
+        ph3 += (2 * Math.PI * (7680 - 1400 * p)) / sr;
+        const steelGlint = (Math.sin(ph1) * 0.45 + Math.sin(ph2) * 0.35 + Math.sin(ph3) * 0.2) * 0.22 * Math.pow(Math.sin(p * Math.PI), 1.4);
+        const airSlice = (band * 3.1 + hp * 0.55) * env;
+        d[i] = Math.tanh((airSlice + steelGlint) * 1.15);
+      } else if (type === 'knifeHitWall') {
+        // Crisp steel blade spark/scrape + bright inharmonic metallic ping on concrete or metal.
+        const scrapeEnv = t < 0.032 ? Math.pow(1 - t / 0.032, 1.8) : 0;
+        const thudEnv = t < 0.045 ? Math.pow(1 - t / 0.045, 3.2) : 0;
+        ph1 += (2 * Math.PI * 2180) / sr;
+        ph2 += (2 * Math.PI * 3610) / sr;
+        ph3 += (2 * Math.PI * 5390) / sr;
+        ph4 += (2 * Math.PI * (185 - 95 * Math.min(1, t / 0.045))) / sr;
+        const ring =
+          Math.sin(ph1) * 0.46 * Math.exp(-t * 14) +
+          Math.sin(ph2) * 0.38 * Math.exp(-t * 20) +
+          Math.sin(ph3) * 0.26 * Math.exp(-t * 28);
+        const scrape = (hp * 1.85 + white * 0.6) * scrapeEnv;
+        const thud = Math.sin(ph4) * 0.55 * thudEnv;
+        d[i] = Math.tanh((ring + scrape + thud) * 1.1);
+      } else {
+        // Crisp blade-on-body slice: sharp metallic zip transient + tight punchy impact.
+        const sliceEnv = t < 0.055 ? Math.sin(Math.min(1, t / 0.008) * Math.PI * 0.5) * Math.pow(1 - t / 0.055, 1.9) : 0;
+        const bodyEnv = Math.sin(Math.min(1, t * 180) * Math.PI * 0.5) * Math.pow(1 - p, 4.2);
+        const snapEnv = Math.pow(1 - p, 9.5);
+        lp2 += 0.24 * (white - lp2);
+        ph1 += (2 * Math.PI * (155 - 100 * p)) / sr;
+        ph2 += (2 * Math.PI * (390 - 240 * p)) / sr;
+        ph3 += (2 * Math.PI * (3420 - 1100 * Math.min(1, t / 0.05))) / sr;
+        ph4 += (2 * Math.PI * (5640 - 1800 * Math.min(1, t / 0.05))) / sr;
+        const bladeCut = (hp * 1.65 + (Math.sin(ph3) * 0.32 + Math.sin(ph4) * 0.22)) * sliceEnv;
+        const punch = (Math.sin(ph1) * 1.15 * bodyEnv + Math.sin(ph2) * 0.48 * snapEnv + lp2 * 1.1 * snapEnv);
+        d[i] = Math.tanh((bladeCut + punch) * 1.12);
+      }
     }
     synth.set(type, buf);
     return buf;
