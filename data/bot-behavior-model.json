@@ -1,9 +1,16 @@
 {
   "version": 1,
+<<<<<<< Updated upstream
   "sessionsTrained": 391,
   "totalSamples": 2993092,
   "jumpsObserved": 28821,
   "killsObserved": 3751,
+=======
+  "sessionsTrained": 390,
+  "totalSamples": 2993092,
+  "jumpsObserved": 28821,
+  "killsObserved": 3739,
+>>>>>>> Stashed changes
   "knifeSwapsObserved": 832,
   "jumpCombatRate": 0.5860856946547447,
   "jumpMoveRate": 0.5839118659358292,
