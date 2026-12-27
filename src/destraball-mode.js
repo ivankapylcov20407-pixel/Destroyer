@@ -2013,6 +2013,10 @@ export function createDestraballMode(o) {
     lastScorerName = '';
     clearCelebrationFx();
     resetBallCenter();
+    if (typeof document !== 'undefined') {
+      const gBan = document.querySelector('#ballGoalBanner');
+      if (gBan) gBan.style.display = 'none';
+    }
     cameraBushRig.visible = false;
     if (bushWallMesh) bushWallMesh.visible = false;
     if (bushEdgeStalkMesh) bushEdgeStalkMesh.visible = false;
@@ -2461,8 +2465,15 @@ export function createDestraballMode(o) {
     };
   }
 
+  function deactivate() {
+    active = false;
+    root.visible = false;
+    resetMatchState();
+  }
+
   return {
     activate,
+    deactivate,
     update,
     setGraphics,
     resetMatchState,

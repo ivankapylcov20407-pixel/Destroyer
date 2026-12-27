@@ -18,9 +18,10 @@ export function batchStaticBoxes(scene) {
         mat.polygonOffset, mat.polygonOffsetFactor, mat.polygonOffsetUnits,
         Math.floor(o.position.x/24), Math.floor(o.position.z/24), m.castShadow, m.receiveShadow].join(':');
       let group = buckets.get(signature);
-      if (!group) { group = { material: mat, cast: m.castShadow, receive: m.receiveShadow, list: [] }; buckets.set(signature, group); }
+      if (!group) { group = { material: mat, cast: m.castShadow, receive: m.receiveShadow, list: [], sourceBoxes: new Set() }; buckets.set(signature, group); }
       const geo = m.geometry.clone().applyMatrix4(m.matrixWorld);
       group.list.push(geo);
+      group.sourceBoxes.add(o);
     }
     // Originals remain queryable for bullets and the existing combat checks.
     o.visible = false;
@@ -38,6 +39,12 @@ export function batchStaticBoxes(scene) {
     mesh.castShadow = b.cast; mesh.receiveShadow = b.receive;
     mesh.matrixAutoUpdate = false;
     mesh.userData.renderBatch = true;
+    const srcList = [...b.sourceBoxes];
+    mesh.userData.sourceBoxes = srcList;
+    for (const sb of srcList) {
+      if (!sb.userData.renderBatchRefs) sb.userData.renderBatchRefs = [];
+      sb.userData.renderBatchRefs.push(mesh);
+    }
     mesh.raycast = () => {}; // Original meshes provide unchanged gameplay raycasts.
     scene.add(mesh); batches++;
   }

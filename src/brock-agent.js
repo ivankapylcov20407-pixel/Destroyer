@@ -227,14 +227,16 @@ export function createBrockAgent(o) {
     return Math.max(0, o.groundAt?.(x, z, 0) ?? 0);
   }
 
-  // Drop straight down from actual explosion height so a wall-hit fire puddle ALWAYS sits on the floor (never on top of the wall!)
+  // Drop straight down from actual explosion height so a wall-hit fire puddle ALWAYS sits on the floor
+  // (works BOTH above ground AND inside the Batteries underground tunnel where y < 0!).
   function sampleFloorBelow(x, y, z) {
-    const startY = Math.max(0.35, y + 0.08);
+    const startY = y + 0.08;
     downRay.set(new THREE.Vector3(x, startY, z), DOWN_AXIS);
-    downRay.far = startY + 14;
+    downRay.far = 18;
     const hit = downRay.intersectObjects(o.solids || [], false)[0];
     if (hit) return hit.point.y;
-    return Math.max(0, o.groundAt?.(x, z, Math.max(0, y)) ?? 0);
+    const raw = o.groundAtRaw ? o.groundAtRaw(x, z, y) : (o.groundAt?.(x, z, Math.max(0, y)) ?? 0);
+    return Number.isFinite(raw) ? raw : 0;
   }
 
   function computeUltLobVelocity(start, target) {
@@ -393,7 +395,7 @@ export function createBrockAgent(o) {
   function spawnFirePuddle(x, y, z, radius, duration, team, ownerIsLocal, isUlt = false) {
     const a = getRocketAssets();
     const g = new THREE.Group();
-    const gy = Math.max(0.04, y + 0.04);
+    const gy = y + 0.04;
     g.position.set(x, gy, z);
     const discMat = new THREE.MeshBasicMaterial({
       map: getFirePoolTexture(),
@@ -491,7 +493,8 @@ export function createBrockAgent(o) {
         }
       }
       if (hitAny && o.fx) o.fx.sparks(pos, null, 'bot', 8, 4.5);
-    } else if (team !== o.myTeam?.() && o.playerAlive?.()) {
+    } else if (!o.isMp?.() && team !== o.myTeam?.() && o.playerAlive?.()) {
+      // In MP, the authoritative owner already sends `{ t: 'dmg' }` via o.damageRemote — never double-apply locally!
       // Enemy rocket hitting local player (zero self-damage for own team!)
       const cp = o.camera.position;
       const dist = Math.hypot(cp.x - pos.x, cp.z - pos.z);
@@ -861,10 +864,11 @@ export function createBrockAgent(o) {
       if (entHit && (!hitPos || entHit.distanceToSquared(rk.p) <= hitPos.distanceToSquared(rk.p))) {
         hitPos = entHit;
       }
-      // Floor clamp check
-      if (!hitPos && nextP.y <= 0.08) {
+      // Floor clamp check (respects Batteries underground tunnel where floorY = -4.0!)
+      const minFloorY = o.groundAtRaw ? o.groundAtRaw(nextP.x, nextP.z, rk.p.y) : 0;
+      if (!hitPos && nextP.y <= minFloorY + 0.08) {
         hitPos = nextP.clone();
-        hitPos.y = 0.08;
+        hitPos.y = minFloorY + 0.08;
       }
 
       rk.traveled += step;
@@ -1038,8 +1042,9 @@ export function createBrockAgent(o) {
               }
             }
           }
-        } else if (pd.team !== o.myTeam?.() && o.playerAlive?.() && camPos) {
-          const footY = Math.max(0, camPos.y - 1.7);
+        } else if (!o.isMp?.() && pd.team !== o.myTeam?.() && o.playerAlive?.() && camPos) {
+          // In MP, the puddle owner sends authoritative burn damage via o.damageRemote — never double-apply!
+          const footY = o.getJy ? o.getJy() : Math.max(0, camPos.y - 1.7);
           if (Math.hypot(camPos.x - pd.x, camPos.z - pd.z) <= pd.radius + 0.35 && Math.abs(footY - pd.y) < 1.8) {
             o.hurtLocal?.(tickDmg, 'brock_fire');
           }

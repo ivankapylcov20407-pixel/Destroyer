@@ -1625,6 +1625,12 @@ export function createGemGrabMode(o) {
     splashTimer = 0;
     lastCountdownBeep = -1;
     cameraBushRig.visible = false;
+    if (typeof document !== 'undefined') {
+      const bigT = document.querySelector('#gemBigTimer');
+      if (bigT) bigT.style.display = 'none';
+      const sp = document.querySelector('#gemCountdownSplash');
+      if (sp) sp.style.display = 'none';
+    }
     if (bushWallMesh) bushWallMesh.visible = false;
     if (bushEdgeStalkMesh) bushEdgeStalkMesh.visible = false;
     if (bushBorderLine) bushBorderLine.visible = false;

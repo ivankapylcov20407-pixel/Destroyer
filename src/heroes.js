@@ -337,9 +337,9 @@ export function createPreview(canvas) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene(),
-    camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  camera.position.set(0, 1.3, 4.6);
-  camera.lookAt(0, 0.92, 0);
+    camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+  camera.position.set(0, 1.32, 6.2);
+  camera.lookAt(0, 0.90, 0);
   scene.add(new THREE.HemisphereLight(0xe4f6ff, 0x4a4f78, 1.7));
   const sun = new THREE.DirectionalLight(0xffffff, 2.3);
   sun.position.set(2.5, 4, 3);
