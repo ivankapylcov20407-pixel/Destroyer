@@ -13,15 +13,23 @@
 import * as THREE from 'three';
 import { buildPandaBearMesh } from './agent-heroes.js';
 
-export const PANDA_ORB_DMG = 85;
-export const PANDA_ORB_HEAD_DMG = 110;
+export const PANDA_ORB_DMG = 95;
+export const PANDA_ORB_HEAD_DMG = 145;
 export const PANDA_ORB_SPEED = 32.0;
-export const PANDA_ORB_MAX_DIST = 46.0;
+export const PANDA_ORB_MAX_DIST = 51.0;       // +5 m flight distance (46 -> 51 m)
+export const PANDA_ORB_RADIUS = 0.22 * 1.2;   // +20% visual radius (0.264)
+export const PANDA_ORB_HIT_RADIUS = 0.78 * 1.2; // +20% hit radius (0.936)
 export const PANDA_ORB_RATE_MS = 420;
 export const PANDA_ORB_CAP = 8;
 
+export const PANDA_Q_COST = 5;
+export const PANDA_Q_DURATION = 6.0;          // 6 s bear yellow shield (-50% dmg) + Panda +20% speed & 50% lifesteal
+export const PANDA_BEAR_SHIELD_DMG_MUL = 0.5;
+export const PANDA_Q_SPEED_MUL = 1.2;
+export const PANDA_Q_LIFESTEAL_RATIO = 0.5;
+
 export const PANDA_E_COST = 7;
-export const PANDA_PORTAL_DIST = 22.0;        // 2x farther (~9 tiles forward)
+export const PANDA_PORTAL_DIST = 26.0;        // +4 m portal throw distance (22 -> 26 m)
 export const PANDA_PORTAL_RADIUS = 1.25;
 export const PANDA_PORTAL_CHARGE_SEC = 1.5;   // 1.5 s activation with rising portal beam effect
 export const PANDA_PORTAL_COOLDOWN = 1.6;
@@ -152,9 +160,9 @@ export function animatePandaHandsViewmodel(vm, state, nowSec) {
   chargeMat.opacity = Math.min(0.95, 0.36 + cast * 0.55 + summon * 0.55);
 }
 
-// ── Blue Spirit Sphere mesh (exact same size as Ice Mage's primary snowball: r = 0.22!) ──
+// ── Blue Spirit Sphere mesh (+20% larger than Ice Mage's snowball: r = 0.264!) ──
 function buildBlueSpiritOrbMesh() {
-  const r = 0.22;
+  const r = PANDA_ORB_RADIUS;
   const g = new THREE.Group();
 
   const coreMat = new THREE.MeshBasicMaterial({ color: 0x8be2ff });
@@ -292,7 +300,9 @@ export function createPandaAgent(o) {
   let portalPair = null; // { a: {x,y,z,mesh}, b: {x,y,z,mesh} }
   let portalTimer = 0;
   let portalCooldown = 0;
-  let bear = null;       // { mesh, pos, yaw, hp, maxHp, life, attackCd, swipeAnim, swipeSide, walkPhase, hpFg, hitBox, ownerTeam, isRemote }
+  let bear = null;       // { mesh, pos, yaw, hp, maxHp, life, attackCd, swipeAnim, swipeSide, walkPhase, hpFg, hitBox, shieldMesh, ownerTeam, isRemote }
+  let bearShieldTime = 0; // Yellow shield on Bear (-50% dmg for 6 s)
+  let qBuffTime = 0;      // Panda +20% speed & 50% lifesteal (6 s)
 
   let castAnim = 0;
   let digAnim = 0;
@@ -397,7 +407,8 @@ export function createPandaAgent(o) {
       p: origin.clone(),
       dir: dir.clone().normalize(),
       traveled: 0,
-      hitRadius: 0.78, // Matches Ice Mage primary sphere hit radius!
+      hitRadius: PANDA_ORB_HIT_RADIUS,
+      hitEntities: new Set(),
       ownerTeam: o.myTeam(),
       isRemote: false,
     });
@@ -424,7 +435,8 @@ export function createPandaAgent(o) {
       p,
       dir,
       traveled: 0,
-      hitRadius: 0.78,
+      hitRadius: PANDA_ORB_HIT_RADIUS,
+      hitEntities: new Set(),
       ownerTeam: team || 'red',
       isRemote: true,
     });
@@ -532,12 +544,39 @@ export function createPandaAgent(o) {
     hitBox.userData.pandaBearHitbox = true;
     mesh.add(hitBox);
 
+    // Yellow protective shield dome around Bear (visible during Q for 6 s!)
+    const shieldGroup = new THREE.Group();
+    const shieldSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.42, 20, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffd633, transparent: true, opacity: 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    shieldSphere.position.y = 1.15;
+    const shieldWire = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.45, 1),
+      new THREE.MeshBasicMaterial({ color: 0xfff08a, wireframe: true, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    shieldWire.position.y = 1.15;
+    const shieldRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.18, 1.48, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffe047, transparent: true, opacity: 0.80, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    shieldRing.rotation.x = -Math.PI / 2;
+    shieldRing.position.y = 0.08;
+    shieldGroup.add(shieldSphere, shieldWire, shieldRing);
+    shieldGroup.traverse((m) => (m.raycast = () => {}));
+    shieldGroup.visible = false;
+    mesh.add(shieldGroup);
+
     root.add(mesh);
     bear = {
       mesh,
       hpBg,
       hpFg,
       hitBox,
+      shieldMesh: shieldGroup,
+      shieldSphere,
+      shieldWire,
+      shieldRing,
       pos: new THREE.Vector3(x, y, z),
       yaw: 0,
       hp: PANDA_BEAR_HP,
@@ -592,19 +631,50 @@ export function createPandaAgent(o) {
     return [bear.hitBox];
   }
 
-  function damageTarget(obj, dmg) {
-    if (!bear || !obj || !obj.userData?.pandaBearHitbox) return false;
-    bear.hp = Math.max(0, bear.hp - (Number(dmg) || 0));
+  function castQBuff() {
+    qBuffTime = PANDA_Q_DURATION;
+    const hasBear = !!(bear && bear.hp > 0);
+    if (hasBear) {
+      bearShieldTime = PANDA_Q_DURATION;
+      if (bear.shieldMesh) bear.shieldMesh.visible = true;
+      spawnBlueBurst(bear.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 3.1, 0xffd633);
+      o.notify?.('ПАНДА · ЩИТ МЕДВЕДЯ (−50% УРОНА) + СКОР. +20% + ВАМПИРИЗМ 50% (6 С)!');
+    } else {
+      o.notify?.('ПАНДА · СКОРОСТЬ +20% + ВАМПИРИЗМ 50% (6 С)!');
+    }
+    o.sound?.('heal', null, 0.85);
+    if (o.isMp?.() && hasBear) {
+      o.send?.({ t: 'pandaQ', dur: PANDA_Q_DURATION });
+    }
+    return true;
+  }
+
+  function applyBearDamage(dmg) {
+    if (!bear || bear.hp <= 0) return false;
+    const effDmg = (Number(dmg) || 0) * (bearShieldTime > 0 ? PANDA_BEAR_SHIELD_DMG_MUL : 1.0);
+    bear.hp = Math.max(0, bear.hp - effDmg);
     const frac = Math.max(0.001, bear.hp / bear.maxHp);
     bear.hpFg.scale.x = frac;
     bear.hpFg.position.x = -(1 - frac) * 0.595;
-    o.fx?.sparks?.(bear.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), null, 'bot', 8, 4.2);
+    o.fx?.sparks?.(bear.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), null, bearShieldTime > 0 ? 'heal' : 'bot', 8, 4.2);
     if (bear.hp <= 0) {
       spawnBlueBurst(bear.pos.clone().add(new THREE.Vector3(0, 1.1, 0)), 2.5, 0x38bdf8);
       o.sound?.('death', bear.pos, 0.8);
       clearBear();
+      bearShieldTime = 0;
     }
     return true;
+  }
+
+  function bearTargetForBot(botTeam) {
+    if (!bear || bear.hp <= 0) return null;
+    if (bear.ownerTeam === botTeam && !o.friendlyFire?.()) return null;
+    return { pos: bear.pos.clone().add(new THREE.Vector3(0, 1.15, 0)), bear };
+  }
+
+  function damageTarget(obj, dmg) {
+    if (!bear || !obj || !obj.userData?.pandaBearHitbox) return false;
+    return applyBearDamage(dmg);
   }
 
   // ── UPDATE LOOP ──
@@ -613,6 +683,8 @@ export function createPandaAgent(o) {
     digAnim = Math.max(0, digAnim - dt * 2.8);
     summonAnim = Math.max(0, summonAnim - dt * 2.4);
     portalCooldown = Math.max(0, portalCooldown - dt);
+    if (bearShieldTime > 0) bearShieldTime = Math.max(0, bearShieldTime - dt);
+    if (qBuffTime > 0) qBuffTime = Math.max(0, qBuffTime - dt);
     const nowSec = performance.now() * 0.001;
 
     // 1. Update Blue Spirit Spheres
@@ -625,16 +697,26 @@ export function createPandaAgent(o) {
       const step = PANDA_ORB_SPEED * dt;
       const nextP = orb.p.clone().addScaledVector(orb.dir, step);
 
-      // Wall collision check
+      // Wall collision check (IGNORE Showdown power-cube boxes so spheres fly straight through consecutive crates!)
       let hitWall = false;
       if (solids.length) {
         ray.set(orb.p, orb.dir);
         ray.far = step + 0.28;
         const wHits = ray.intersectObjects(solids, true);
-        if (wHits.length) {
+        let wallHit = null;
+        for (let hi = 0; hi < wHits.length; hi++) {
+          let cur = wHits[hi].object;
+          let isCrate = false;
+          while (cur) {
+            if (cur.userData?.sdBox) { isCrate = true; break; }
+            cur = cur.parent;
+          }
+          if (!isCrate) { wallHit = wHits[hi]; break; }
+        }
+        if (wallHit) {
           hitWall = true;
-          spawnBlueBurst(wHits[0].point, 1.4, 0x38b6ff);
-          o.fx?.sparks?.(wHits[0].point, null, 'wall', 7, 4.0);
+          spawnBlueBurst(wallHit.point, 1.4, 0x38b6ff);
+          o.fx?.sparks?.(wallHit.point, null, 'wall', 7, 4.0);
         }
       }
       if (hitWall || orb.traveled + step >= PANDA_ORB_MAX_DIST) {
@@ -643,31 +725,33 @@ export function createPandaAgent(o) {
         continue;
       }
 
-      // Enemy hit check (only for local player's spheres)
-      let hitTarget = false;
+      // Piercing enemy & crate hit check (sphere continues flying through enemies AND Showdown boxes until wall or max range!)
       if (!orb.isRemote) {
+        if (!orb.hitEntities) orb.hitEntities = new Set();
         for (const b of bots) {
-          if (!b.alive) continue;
+          if (!b.alive || orb.hitEntities.has(b)) continue;
           if (b.team === orb.ownerTeam && !o.friendlyFire?.()) continue;
           const bPos = _tmp.set(b.g.position.x, b.g.position.y + 1.05, b.g.position.z);
           if (bPos.distanceTo(nextP) <= orb.hitRadius + 0.42) {
+            orb.hitEntities.add(b);
             const headPos = new THREE.Vector3(b.g.position.x, b.g.position.y + 1.56, b.g.position.z);
-            const isHead = headPos.distanceTo(nextP) <= 0.52;
+            const isHead = headPos.distanceTo(nextP) <= 0.56;
             const dmg = isHead ? PANDA_ORB_HEAD_DMG : PANDA_ORB_DMG;
             const killed = o.damageBot?.(b, dmg, isHead, orb.dir, orb.p, { weapon: 27, point: nextP.clone() });
             o.onHit?.(!!killed);
-            spawnBlueBurst(nextP, 1.7, 0x38b6ff);
+            spawnBlueBurst(nextP, 1.75, 0x38b6ff);
             o.fx?.sparks?.(nextP, null, 'bot', 10, 4.8);
-            hitTarget = true;
-            break;
           }
         }
-        if (!hitTarget && o.isMp?.()) {
+        if (o.isMp?.()) {
           for (const r of remotes) {
             if (!r || !r.alive || r.invulnerable || !r.eye) continue;
+            const rKey = r.id || r;
+            if (orb.hitEntities.has(rKey)) continue;
             const rBody = _tmp.set(r.eye.x, r.eye.y - 0.5, r.eye.z);
             if (rBody.distanceTo(nextP) <= orb.hitRadius + 0.45) {
-              const isHead = r.eye.distanceTo(nextP) <= 0.48;
+              orb.hitEntities.add(rKey);
+              const isHead = r.eye.distanceTo(nextP) <= 0.52;
               const dmg = isHead ? PANDA_ORB_HEAD_DMG : PANDA_ORB_DMG;
               o.send?.({
                 t: 'dmg',
@@ -676,48 +760,41 @@ export function createPandaAgent(o) {
                 by: 'player',
                 kf: o.killMeta?.({ head: isHead, weapon: 27, point: nextP.clone() }),
               });
+              if (qBuffTime > 0) o.onLifesteal?.(dmg * PANDA_Q_LIFESTEAL_RATIO);
               o.onHit?.(false);
-              spawnBlueBurst(nextP, 1.7, 0x38b6ff);
-              hitTarget = true;
-              break;
+              spawnBlueBurst(nextP, 1.75, 0x38b6ff);
             }
           }
         }
-        if (!hitTarget) {
-          const sdBoxes = o.getSdBoxes?.() || [];
-          for (const box of sdBoxes) {
-            if (!box || box.hp <= 0) continue;
-            const bx = box.x ?? box.mesh?.position?.x ?? 0;
-            const bz = box.z ?? box.mesh?.position?.z ?? 0;
-            if (Math.hypot(nextP.x - bx, nextP.z - bz) <= orb.hitRadius + 0.92 && nextP.y >= -0.2 && nextP.y <= 2.3) {
-              o.damageSdBox?.(box, PANDA_ORB_DMG);
-              o.onHit?.(false);
-              spawnBlueBurst(nextP, 1.6, 0x38b6ff);
-              o.fx?.sparks?.(nextP, null, 'wall', 8, 4.5);
-              hitTarget = true;
-              break;
-            }
+        const sdBoxes = o.getSdBoxes?.() || [];
+        for (const box of sdBoxes) {
+          if (!box || box.hp <= 0 || orb.hitEntities.has(box)) continue;
+          const bx = box.x ?? box.mesh?.position?.x ?? 0;
+          const bz = box.z ?? box.mesh?.position?.z ?? 0;
+          // Segment-to-center distance so fast spheres never skip over a crate and ALWAYS hit each consecutive crate once!
+          const sdx = nextP.x - orb.p.x, sdz = nextP.z - orb.p.z;
+          const segLenSq = sdx * sdx + sdz * sdz;
+          const t = segLenSq > 1e-6 ? Math.max(0, Math.min(1, ((bx - orb.p.x) * sdx + (bz - orb.p.z) * sdz) / segLenSq)) : 1;
+          const cx = orb.p.x + sdx * t, cz = orb.p.z + sdz * t;
+          const cy = orb.p.y + (nextP.y - orb.p.y) * t;
+          if (Math.hypot(cx - bx, cz - bz) <= orb.hitRadius + 0.98 && cy >= -0.2 && cy <= 2.35) {
+            orb.hitEntities.add(box);
+            o.damageSdBox?.(box, PANDA_ORB_DMG);
+            o.onHit?.(false);
+            spawnBlueBurst(new THREE.Vector3(cx, cy, cz), 1.65, 0x38b6ff);
+            o.fx?.sparks?.(new THREE.Vector3(cx, cy, cz), null, 'wall', 8, 4.5);
           }
         }
-        if (!hitTarget) {
-          for (const gen of gens) {
-            if (!gen || gen.health <= 0 || !gen.g) continue;
-            const gp = gen.g.position;
-            if (gp.distanceTo(nextP) <= orb.hitRadius + 0.65) {
-              o.damageGen?.(gen, PANDA_ORB_DMG);
-              o.fx?.batteryHit?.(nextP);
-              spawnBlueBurst(nextP, 1.6, 0x38b6ff);
-              hitTarget = true;
-              break;
-            }
+        for (const gen of gens) {
+          if (!gen || gen.health <= 0 || !gen.g || orb.hitEntities.has(gen)) continue;
+          const gp = gen.g.position;
+          if (gp.distanceTo(nextP) <= orb.hitRadius + 0.65) {
+            orb.hitEntities.add(gen);
+            o.damageGen?.(gen, PANDA_ORB_DMG);
+            o.fx?.batteryHit?.(nextP);
+            spawnBlueBurst(nextP, 1.65, 0x38b6ff);
           }
         }
-      }
-
-      if (hitTarget) {
-        root.remove(orb.mesh);
-        orbs.splice(i, 1);
-        continue;
       }
 
       orb.p.copy(nextP);
@@ -797,6 +874,15 @@ export function createPandaAgent(o) {
         bear.swipeAnim = Math.max(0, bear.swipeAnim - dt * 3.2);
         bear.pathTimer = Math.max(0, (bear.pathTimer || 0) - dt);
         bear.hpBg.lookAt(o.camera.position);
+        if (bear.shieldMesh) {
+          bear.shieldMesh.visible = bearShieldTime > 0;
+          if (bear.shieldMesh.visible) {
+            bear.shieldWire.rotation.y += dt * 1.9;
+            bear.shieldWire.rotation.x += dt * 0.7;
+            bear.shieldSphere.material.opacity = 0.22 + 0.10 * Math.sin(nowSec * 10);
+            bear.shieldRing.rotation.z -= dt * 2.5;
+          }
+        }
 
         // Find nearest living enemy (bots + enemy remotes)
         let target = null;
@@ -893,6 +979,7 @@ export function createPandaAgent(o) {
                 by: 'player',
                 kf: o.killMeta?.({ head: false, weapon: 27, point: hitPt }),
               });
+              if (qBuffTime > 0) o.onLifesteal?.(PANDA_BEAR_DMG * PANDA_Q_LIFESTEAL_RATIO);
               o.onHit?.(false);
             }
             o.sound?.('batHitBody', hitPt, 0.85);
@@ -962,6 +1049,8 @@ export function createPandaAgent(o) {
     clearPortals();
     clearBear();
     portalCooldown = 0;
+    bearShieldTime = 0;
+    qBuffTime = 0;
     castAnim = 0;
     digAnim = 0;
     summonAnim = 0;
@@ -972,10 +1061,15 @@ export function createPandaAgent(o) {
     if (m.t === 'pandaOrb') spawnRemoteOrb(m.p, m.d, team);
     else if (m.t === 'pandaPortal' && Array.isArray(m.a) && Array.isArray(m.b)) placePortals(m.a[0], m.a[1], m.b[0], m.b[1]);
     else if (m.t === 'pandaBear' && Array.isArray(m.p)) spawnBearAt(m.p[0], m.p[1], team || 'red', true);
+    else if (m.t === 'pandaQ') {
+      bearShieldTime = Math.min(10, Math.max(0.5, Number(m.dur) || PANDA_Q_DURATION));
+      if (bear?.shieldMesh) bear.shieldMesh.visible = true;
+    }
   }
 
   return {
     firePrimary,
+    castQBuff,
     castPortalPits,
     castSummonBear,
     update,
@@ -983,9 +1077,14 @@ export function createPandaAgent(o) {
     receive,
     getTargetMeshes,
     damageTarget,
+    damageBear: applyBearDamage,
+    bearTargetForBot,
     getViewState: () => ({ castAnim, digAnim, summonAnim }),
     hasActiveBear: () => !!bear && bear.hp > 0,
     hasActivePortals: () => !!portalPair,
+    isQBuffActive: () => qBuffTime > 0,
+    qBuffTimeLeft: () => Math.max(0, qBuffTime),
+    bearShieldTimeLeft: () => Math.max(0, bearShieldTime),
     bearTimeLeft: () => (bear ? Math.max(0, bear.life) : 0),
     portalTimeLeft: () => 0,
   };

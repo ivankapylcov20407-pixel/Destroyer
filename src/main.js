@@ -24,6 +24,7 @@ import {
   buildDinoHandBombViewmodel,
   DINODED_BARREL_COST,
 } from './dinoded-agent.js';
+import { createDinodedChicken, DINODED_CHICKEN_COST } from './dinoded-chicken.js';
 import {
   createIcemageAgent,
   applyFrostEffect,
@@ -107,6 +108,9 @@ import {
   PANDA_ORB_HEAD_DMG,
   PANDA_ORB_RATE_MS,
   PANDA_ORB_CAP,
+  PANDA_Q_COST,
+  PANDA_Q_SPEED_MUL,
+  PANDA_Q_LIFESTEAL_RATIO,
 } from './panda-agent.js';
 import { createGemGrabMode, setGlobalBushXray, GEM_HALF_W, GEM_HALF_L, GEM_MAX_FOOT_Y, GEM_MAPS, GEM_COLS, GEM_ROWS } from './gem-grab.js';
 import { createBountyMode, BOUNTY_HALF_W, BOUNTY_HALF_L, BOUNTY_MAX_FOOT_Y, BOUNTY_DURATION, BOUNTY_GRID, BOUNTY_MAPS, BOUNTY_COLS, BOUNTY_ROWS } from './bounty-mode.js';
@@ -792,6 +796,10 @@ function solidBox(x, y, z, w, h, d, material) {
   box(x, y, z, w, h, d, material);
   colliders.push({ x, z, hw: w / 2 + 0.06, hd: d / 2 + 0.06, y0: y - h / 2, y1: y + h / 2, indestructible: true });
 }
+function towerSolidBox(x, y, z, w, h, d, material) {
+  box(x, y, z, w, h, d, material);
+  colliders.push({ x, z, hw: w / 2 + 0.06, hd: d / 2 + 0.06, y0: y - h / 2, y1: y + h / 2, isTowerBlock: true });
+}
 function tower(sz, enemy, name) {
   const color = enemy ? 0xe2384d : 0x1677d2,
     trim = enemy ? redMat : blueMat,
@@ -800,7 +808,7 @@ function tower(sz, enemy, name) {
     back = sz * (TOWER_Z + TOWER_HALF),
     y = TOWER_H,
     t = WALL_T;
-  solidBox(0, y / 2, Z0, TOWER_HALF * 2, y, TOWER_HALF * 2, towerMat); // column; its top is the room floor
+  towerSolidBox(0, y / 2, Z0, TOWER_HALF * 2, y, TOWER_HALF * 2, towerMat); // column; its top is the room floor
   for (const ty of [1.2, 3.6]) box(0, ty, Z0, TOWER_HALF * 2 + 0.04, 0.18, TOWER_HALF * 2 + 0.04, trim, false);
   const fz = front + (sz * t) / 2,
     bz = back - (sz * t) / 2;
@@ -808,13 +816,13 @@ function tower(sz, enemy, name) {
   box(0, y + 0.775, fz, TOWER_HALF * 2, 1.55, t, wallMat);
   box(0, y + 2.275, fz, TOWER_HALF * 2, 0.65, t, wallMat);
   for (const s of [-1, 1]) box(s * 2, y + 1.75, fz, 1, 0.4, t, wallMat);
-  colliders.push({ x: 0, z: fz, hw: TOWER_HALF + 0.06, hd: t / 2 + 0.06, y0: y, y1: y + ROOM_H, indestructible: true });
+  colliders.push({ x: 0, z: fz, hw: TOWER_HALF + 0.06, hd: t / 2 + 0.06, y0: y, y1: y + ROOM_H, isTowerBlock: true });
   // Back wall with the doorway at the top of the ladder.
-  for (const s of [-1, 1]) solidBox(s * 1.65, y + ROOM_H / 2, bz, 1.7, ROOM_H, t, wallMat);
+  for (const s of [-1, 1]) towerSolidBox(s * 1.65, y + ROOM_H / 2, bz, 1.7, ROOM_H, t, wallMat);
   box(0, y + 2.4, bz, 1.6, 0.4, t, wallMat);
   // Side walls and roof.
   for (const s of [-1, 1])
-    solidBox(s * (TOWER_HALF - t / 2), y + ROOM_H / 2, Z0, t, ROOM_H, TOWER_HALF * 2 - t * 2, wallMat);
+    towerSolidBox(s * (TOWER_HALF - t / 2), y + ROOM_H / 2, Z0, t, ROOM_H, TOWER_HALF * 2 - t * 2, wallMat);
   box(0, y + ROOM_H + 0.15, Z0, TOWER_HALF * 2 + 0.4, 0.3, TOWER_HALF * 2 + 0.4, roofMat);
   box(0, y + ROOM_H + 0.34, Z0, TOWER_HALF * 2 + 0.44, 0.08, TOWER_HALF * 2 + 0.44, trim, false);
   roofTops.push({ x: 0, z: Z0, hw: TOWER_HALF + 0.22, hd: TOWER_HALF + 0.22, y1: y + ROOM_H + 0.38 });
@@ -861,8 +869,8 @@ function tower(sz, enemy, name) {
   const slitBarrier = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.5), tbMat);
   slitBarrier.position.set(0, y + 1.75, fz);
   scene.add(doorBarrier, ladderGate, slitBarrier);
-  const doorCol = { x: 0, z: bz, hw: 1.0, hd: 0.45, y0: y, y1: y + ROOM_H };
-  const ladderCol = { x: 0, z: lz + sz * 0.25, hw: 0.95, hd: 0.35, y0: 0, y1: 3.2 };
+  const doorCol = { x: 0, z: bz, hw: 1.0, hd: 0.45, y0: y, y1: y + ROOM_H, indestructible: true };
+  const ladderCol = { x: 0, z: lz + sz * 0.25, hw: 0.95, hd: 0.35, y0: 0, y1: 3.2, indestructible: true };
   solids.push(doorBarrier, slitBarrier);
   colliders.push(doorCol, ladderCol);
   towerBarriers[enemy ? 'red' : 'blue'] = {
@@ -1443,7 +1451,7 @@ const weapons = [
   {name:'КОЛОДА КАРТ // ГАДАЛКА',info:'3 карты × 90 ур. · угол 20° · 20 м · 6 патр.',damage:90,headDamage:90,rate:FORTUNE_CARD_RATE_MS,capacity:FORTUNE_CARD_CAP},
   {name:'РАКЕТНИЦА // БРОК',info:'120 ур. · взрыв R=2 м + лужа 40/с (3 с) · 33 м · 5 рак.',damage:120,headDamage:120,rate:BROCK_RATE_MS,capacity:BROCK_CAP},
   {name:'DESERT EAGLE // ПИСТОЛЕТ',info:'100 / 150 ур. · пауза +30% · разброс в движ. как АК-47 · отдача ×1.5',damage:100,headDamage:150,rate:Math.round((280 / 3) * 1.3),capacity:7},
-  {name:'СИНЯЯ СФЕРА // ПАНДА',info:'85 / 110 ур. · сфера духа · 8 зар.',damage:PANDA_ORB_DMG,headDamage:PANDA_ORB_HEAD_DMG,rate:PANDA_ORB_RATE_MS,capacity:PANDA_ORB_CAP},
+  {name:'СИНЯЯ СФЕРА // ПАНДА',info:'95 / 145 ур. · насквозь · 51 м · 8 зар.',damage:PANDA_ORB_DMG,headDamage:PANDA_ORB_HEAD_DMG,rate:PANDA_ORB_RATE_MS,capacity:PANDA_ORB_CAP},
 ];
 let hero = 'soldier',
   dualSide = 1,
@@ -1915,6 +1923,7 @@ function heroLoadout(h) {
   if (h === 'fortune') return [8, 0, 24]; // 1: Knife, 2: Glock, 3: Tarot Card Deck (Fortune Teller)
   if (h === 'brock') return [8, 14, 25]; // 1: Knife, 2: USP-S (Silenced), 3: Rocket Launcher (Brock)
   if (h === 'neon') return [8, 26, 4]; // 1: Knife, 2: Desert Eagle, 3: SG-8 Shotgun
+  if (h === 'panda') return [8, 12, 27]; // 1: Knife, 2: Revolver, 3: Blue Spirit Sphere
   const main = HEROES[h]?.weapon ?? 0;
   return [8, main]; // 1: Knife, 2: Main weapon
 }
@@ -1925,7 +1934,7 @@ function applyHero(h) {
   soloAgents.reset();
   slide.time = slide.amount = 0;
   hero = Object.hasOwn(HEROES, h) ? h : 'soldier';
-  selected = hero === 'engineer' ? 2 : hero === 'kufer' ? 10 : hero === 'skye' ? 1 : hero === 'fade' ? 23 : hero === 'fortune' ? 24 : hero === 'brock' ? 25 : hero === 'jet' ? 3 : hero === 'pulse' ? 6 : hero === 'mortis' ? 19 : hero === 'barrel' ? 21 : hero === 'barley' ? 22 : hero === 'neon' ? 4 : heroLoadout(hero)[1];
+  selected = hero === 'engineer' ? 2 : hero === 'kufer' ? 10 : hero === 'skye' ? 1 : hero === 'fade' ? 23 : hero === 'fortune' ? 24 : hero === 'brock' ? 25 : hero === 'panda' ? 27 : hero === 'jet' ? 3 : hero === 'pulse' ? 6 : hero === 'mortis' ? 19 : hero === 'barrel' ? 21 : hero === 'barley' ? 22 : hero === 'neon' ? 4 : heroLoadout(hero)[1];
   clearAllReloads();
   applyUspMortisSkin(viewmodels[14], hero === 'mortis');
   ammo.forEach((_, i) => (ammo[i] = weaponCapacity(i)));
@@ -1935,7 +1944,7 @@ function applyHero(h) {
   bulldogBurstLeft = 0;
   bulldogBurstTimer = 0;
   setScope(false);
-  charge.setCost(hero==='dinoded'?DINODED_BARREL_COST:hero==='icemage'?ICEMAGE_Q_COST:hero==='tesak'?TESAK_HOOK_COST:hero==='alchemist'?ALCH_WALL_COST:hero==='mortis'?MORTIS_Q_COST:hero==='barrel'?BARREL_Q_COST:hero==='fade'?FADE_PROWLER_COST:hero==='fortune'?FORTUNE_Q_COST:hero==='brock'?BROCK_Q_COST:hero==='echo'?ECHO_SHOCK_COST:hero==='soldier'||hero==='milli'||hero==='jet'||hero==='nova'?6:['pulse','bastion','engineer','bibi','barley','necromancer','6luX4','kufer','skye','volt','ricochet'].includes(hero)?5:4);charge.reset();accuracy.reset();
+  charge.setCost(hero==='dinoded'?DINODED_BARREL_COST:hero==='icemage'?ICEMAGE_Q_COST:hero==='tesak'?TESAK_HOOK_COST:hero==='alchemist'?ALCH_WALL_COST:hero==='mortis'?MORTIS_Q_COST:hero==='barrel'?BARREL_Q_COST:hero==='fade'?FADE_PROWLER_COST:hero==='fortune'?FORTUNE_Q_COST:hero==='brock'?BROCK_Q_COST:hero==='panda'?PANDA_Q_COST:hero==='echo'?ECHO_SHOCK_COST:hero==='soldier'||hero==='milli'||hero==='jet'||hero==='nova'?6:['pulse','bastion','engineer','bibi','barley','necromancer','6luX4','kufer','skye','volt','ricochet'].includes(hero)?5:4);charge.reset();accuracy.reset();
   eCharge.setCost(HEROES[hero].eAbility?.cost ?? 7); eCharge.reset();
   ultCharge.setCost(HEROES[hero].ultimate?.cost ?? 10); ultCharge.reset();
   ultimate.active = 0; sdCombatChargeBoostT = 0; necroHealTime = 0; voltRegenTime = 0; bibiRegenTime = 0; bibiEHealTime = 0; bastionInvisTime = 0; bastionHealTime = 0; pulseBonusMaxHp = 0; pulseOrbDropCd = 0; luxLastVictim = null; luxActiveDisguise = null; luxDisguiseTime = 0; kuferSlowTime = 0; kuferStunTime = 0; milliWallSlowTime = 0; milliWallBoostTime = 0; ricochetETime = 0; ricochetQWaves = 0; ricochetQTimer = 0; ricochetUltShots = 0; ricochetUltTimer = 0; frostSlowTime = 0; iceSkiTime = 0; tesakEBoostTime = 0; eActiveTimer = 0; novaDeafTime = 0; setHearing(1); wasNeonLaserActive = false; dinoThrowAnim = 0; dinoReloadStage = 0; lastDamageAt = -1e9; ultHeldItem = null; wasEchoBowActive = false; playerPull = null; blastVel.set(0, 0, 0); tesakFallPeakY = 0; tesakUltFallSafe = false; tesakPunchRateMs = 288;
@@ -1953,6 +1962,7 @@ function applyHero(h) {
   kuferAgent?.reset();
   skyeAgent?.reset();
   dinodedAgent?.reset();
+  dinodedChicken?.reset?.();
   icemageAgent?.reset();
   tesakAgent?.reset();
   alchemistAgent?.reset();
@@ -1976,7 +1986,7 @@ function applyHero(h) {
   document.querySelector('#heroHint').textContent =
     hero === 'jet'
       ? 'ФЛЭЙР: Q — ранец · E — рывок 19.5 м · X — ракеты'
-      : hero==='soldier'?'РЕЙН: Q — граната · E — флешка · X — синий смог R=8.7 м':hero==='bastion'?'БАСТИОН: Q — щит · E — подвижный щит · X — берсерк (C — сфера)':hero==='pulse'?'ПУЛЬС: Q — поглотить сферу (5 п.) · E — пилюля 16 м (±60) · X — станция':hero==='volt'?'ВОЛЬТ: Q — маячок (и в воздухе) · E — молотов · X — вторая жизнь 15 с':hero==='nova'?'НОВА: Q — сфера дыма · E — грави-импульс · X — сектор 20 м / 60°':hero==='neon'?'NEON: 2 — Desert Eagle · 3 — дробовик SG-8 (+15% ур.) · Q — подкат · E — рикошет-стан · X — лазер из пальцев 10 с':hero==='echo'?'ЭХО: Q — шоковая стрела (R=7 м) · E — ревил · X — лазерный лук':hero==='engineer'?'ИНЖЕНЕР: Q — турель · E — ЭМИ-станция · X — скрытая мина 200 ур.':hero==='milli'?'milli: Q — дым · E — дымовая стена · X — притяжение 12 м → 6 м':hero==='kufer'?'КУФЕР: Q — клетка · E — скрытая растяжка (<3 м) · X — шляпа на труп (2× ревил)':hero==='skye'?'СКАЙ: Q — птица (Q — флешка) · E — зелёные медузы · X — волк 170 HP':hero==='dinoded'?'ДИНОДЕД: ЛКМ — динамит · Q — бочка · X — динамит в руки':hero==='icemage'?'АЙСМАГ: ЛКМ — руль сферой · Q — 6 снежков · E — гигантский снежок · X — ледяные лыжи (7 с, ×3)':hero==='tesak'?'ТЕСАК: ЛКМ — 80/80/120 · Q — крюк 23 м · E — адреналин (+240 HP / 6 с, ×1.4) · X — прыжок R=8 м': hero==='alchemist'?'АЛХИМИК: ЛКМ — капли · Q — быстрая стена 19.2 м · E — зелье 9 м (R=8 м: 200/+150) · X — зелье-бафф':hero==='mortis'?'МОРТИС: 1 — лопата (5.5 м, 100 ур.) · 2 — USP-S · Q — рывок 12.5 м (150 ур.) · E — вращение лопатой (R=6 м, 120 ур.) · X — рой мышей 4×11 м':hero==='barrel'?'БОЧОНОК: 1 — нож · 2 — Desert Eagle (100/150) · 3 — двойные дробовики · Q — таран 13 кл. (отскок от стен и вода) · E — щит (−70%) · X (9 п.) — лужа замедления + ярость 6 с':hero==='ricochet'?'РИКОШЕТ: 2 — игрушечный бластер · Q (5 п.) — 4×8 шариков · E (7 п.) — турбо 6 с (+60% бег, +70% снаряды, +25% темп) · X (9 п.) — 20 светящихся шариков (свап — отмена)':hero==='fade'?'ФЕЙДА: Q (6 п.) — Хищник 150 HP (ЛКМ руль, 3.5 с, <5 м агр) · E (7 п.) — Захват (7 м, −100 ур., глухота 4.5 с) · X (8 п.) — Призрак (1 HP голова, фиол. ревил 25 м)':hero==='fortune'?'ГАДАЛКА: 3 — колода карт (3×90 ур., 20°, 20 м) · Q (6 п.) — прозрачные кусты 3 с · E (8 п.) — фиол. воронка 9 м (90 ур., стан 1.5 с) · X (10 п.) — 7 гигант. карт 25 м':hero==='brock'?'БРОК: 2 — USP-S · 3 — ракетница (33 м, 5 рак., 120 ур., R=2 м + огонь 40/с) · Q (7 п.) — Мегаракета (×1.8, R=3.6 м, ломает стены и кусты) · E (5 п.) — Ракетный прыжок · X (9 п.) — Ракетный дождь (ЛКМ прицел R=7 кл., 3 с)':hero==='necromancer'?'НЕКРОМАНТ: Q — реген+щит · E — призыв нежити · X — проклятая земля (10 скелетов)':hero==='bibi'?'БИБИ: ЛКМ — бита · Q — жвачка · E — хил +150 HP/4 с · X — удар-притяжение':hero==='6luX4'?'6luX4: Q — розовая стяжка 6.5 м · E — розовая флешка (ЛКМ — рывок 6 м) · X — маскировка':hero==='barley'?'БАРЛЕЙ: ЛКМ — револьвер · Q — молотов · E — липкая лужа (R=6 м, 7 с) · X — перегрев':Q_HEROES.includes(hero) ? `${HEROES[hero].name}: Q — ${HEROES[hero].ability}` : '';
+      : hero==='soldier'?'РЕЙН: Q — граната · E — флешка · X — синий смог R=8.7 м':hero==='bastion'?'БАСТИОН: Q — щит · E — подвижный щит · X — берсерк (C — сфера)':hero==='pulse'?'ПУЛЬС: Q — поглотить сферу (5 п.) · E — пилюля 16 м (±60) · X — станция':hero==='volt'?'ВОЛЬТ: Q — маячок (и в воздухе) · E — молотов · X — вторая жизнь 15 с':hero==='nova'?'НОВА: Q — сфера дыма · E — грави-импульс · X — сектор 20 м / 60°':hero==='neon'?'NEON: 2 — Desert Eagle · 3 — дробовик SG-8 (+15% ур.) · Q — подкат · E — рикошет-стан · X — лазер из пальцев 10 с':hero==='echo'?'ЭХО: Q — шоковая стрела (R=7 м) · E — ревил · X — лазерный лук':hero==='engineer'?'ИНЖЕНЕР: Q — турель · E — ЭМИ-станция · X — скрытая мина 200 ур.':hero==='milli'?'milli: Q — дым · E — дымовая стена · X — притяжение 12 м → 6 м':hero==='kufer'?'КУФЕР: Q — клетка · E — скрытая растяжка (<3 м) · X — шляпа на труп (2× ревил)':hero==='skye'?'СКАЙ: Q — птица (Q — флешка) · E — зелёные медузы · X — волк 170 HP':hero==='dinoded'?'ДИНОДЕД: ЛКМ — динамит · Q — бочка · E — цыплёнок-камикадзе (7 п.) · X — динамит в руки':hero==='icemage'?'АЙСМАГ: ЛКМ — руль сферой · Q — 6 снежков · E — гигантский снежок · X — ледяные лыжи (7 с, ×3)':hero==='tesak'?'ТЕСАК: ЛКМ — 80/80/120 · Q — крюк 23 м · E — адреналин (+240 HP / 6 с, ×1.4) · X — прыжок R=8 м': hero==='alchemist'?'АЛХИМИК: ЛКМ — капли · Q — быстрая стена 19.2 м · E — зелье 9 м (R=8 м: 200/+150) · X — зелье-бафф':hero==='mortis'?'МОРТИС: 1 — лопата (5.5 м, 100 ур.) · 2 — USP-S · Q — рывок 12.5 м (150 ур.) · E — вращение лопатой (R=6 м, 120 ур.) · X — рой мышей 4×11 м':hero==='barrel'?'БОЧОНОК: 1 — нож · 2 — Desert Eagle (100/150) · 3 — двойные дробовики · Q — таран 13 кл. (отскок от стен и вода) · E — щит (−70%) · X (9 п.) — лужа замедления + ярость 6 с':hero==='ricochet'?'РИКОШЕТ: 2 — игрушечный бластер · Q (5 п.) — 4×8 шариков · E (7 п.) — турбо 6 с (+60% бег, +70% снаряды, +25% темп) · X (9 п.) — 20 светящихся шариков (свап — отмена)':hero==='fade'?'ФЕЙДА: Q (6 п.) — Хищник 150 HP (ЛКМ руль, 3.5 с, <5 м агр) · E (7 п.) — Захват (7 м, −100 ур., глухота 4.5 с) · X (8 п.) — Призрак (1 HP голова, фиол. ревил 25 м)':hero==='fortune'?'ГАДАЛКА: 3 — колода карт (3×90 ур., 20°, 20 м) · Q (6 п.) — прозрачные кусты 3 с · E (8 п.) — фиол. воронка 9 м (90 ур., стан 1.5 с) · X (10 п.) — 7 гигант. карт 25 м':hero==='brock'?'БРОК: 2 — USP-S · 3 — ракетница (33 м, 5 рак., 120 ур., R=2 м + огонь 40/с) · Q (7 п.) — Мегаракета (×1.8, R=3.6 м, ломает стены и кусты) · E (5 п.) — Ракетный прыжок · X (9 п.) — Ракетный дождь (ЛКМ прицел R=7 кл., 3 с)':hero==='necromancer'?'НЕКРОМАНТ: Q — реген+щит · E — призыв нежити · X — проклятая земля (10 скелетов)':hero==='bibi'?'БИБИ: ЛКМ — бита · Q — жвачка · E — хил +150 HP/4 с · X — удар-притяжение':hero==='6luX4'?'6luX4: Q — розовая стяжка 6.5 м · E — розовая флешка (ЛКМ — рывок 6 м) · X — маскировка':hero==='barley'?'БАРЛЕЙ: ЛКМ — револьвер · Q — молотов · E — липкая лужа (R=6 м, 7 с) · X — перегрев':Q_HEROES.includes(hero) ? `${HEROES[hero].name}: Q — ${HEROES[hero].ability}` : '';
   updateWeapon();
 }
 
@@ -2362,6 +2372,14 @@ function activateAbility() {
     notify(res === 'full' ? 'ЗДОРОВЬЕ УЖЕ МАКСИМУМ' : 'НЕТ ПРЯМОЙ ВИДИМОСТИ СФЕРЫ');
     return false;
   }
+  if (hero === 'panda') {
+    if (!charge.ready) return false;
+    if (!pandaAgent.castQBuff()) return false;
+    charge.consume();
+    ability.active = HEROES.panda.duration;
+    updateAbilityHud();
+    return true;
+  }
   if (hero === 'fortune') {
     if (!charge.ready || fortuneAgent.isBushSightActive()) return false;
     charge.consume();
@@ -2627,6 +2645,13 @@ function activateEAbility() {
   }
   if (!eCharge.ready || eActiveTimer > 0) return false;
   const setEDur = () => { eActiveTimer = HEROES[hero].eAbility?.duration || 0; };
+  if (hero === 'dinoded') {
+    if (!dinodedChicken.castChicken()) return false;
+    eCharge.consume();
+    setEDur();
+    updateAbilityHud();
+    return true;
+  }
   if (hero === 'jet') {
     const fwd = new THREE.Vector3(-Math.sin(camera.rotation.y), 0, -Math.cos(camera.rotation.y));
     const right = new THREE.Vector3(Math.cos(camera.rotation.y), 0, -Math.sin(camera.rotation.y));
@@ -3052,6 +3077,7 @@ function tickAbilities(dt) {
   }
   skyeAgent.update(dt);
   dinodedAgent.update(dt);
+  dinodedChicken.update(dt);
   icemageAgent.update(dt);
   tesakAgent.update(dt);
   alchemistAgent.update(dt);
@@ -3348,7 +3374,7 @@ function tickAbilities(dt) {
   }
   tickTransit(dt);
   soloAgents.update(dt);
-  const qActiveNow = ability.active > 0 || (hero === 'volt' && (!!beacon.position || transit.active)) || (hero === 'necromancer' && necroHealTime > 0) || (hero === 'skye' && !!skyeAgent?.hasActiveHawk?.()) || (hero === 'icemage' && icemageAgent?.getChargeState?.()?.mode === 'q') || (hero === 'brock' && !!brockAgent?.isMegaArmed?.());
+  const qActiveNow = ability.active > 0 || (hero === 'volt' && (!!beacon.position || transit.active)) || (hero === 'necromancer' && necroHealTime > 0) || (hero === 'skye' && !!skyeAgent?.hasActiveHawk?.()) || (hero === 'icemage' && icemageAgent?.getChargeState?.()?.mode === 'q') || (hero === 'brock' && !!brockAgent?.isMegaArmed?.()) || (hero === 'panda' && !!pandaAgent?.isQBuffActive?.());
   const eActiveNow = eActiveTimer > 0 || (hero === 'bibi' && bibiEHealTime > 0) || (hero === 'tesak' && tesakEBoostTime > 0) || (hero === 'icemage' && icemageAgent?.getChargeState?.()?.mode === 'e') || (hero === 'jet' && !!heroEAbilities?.isFlareDashing?.()) || (hero === '6luX4' && !!soloAgents?.hasActiveLuxFlash?.()) || (hero === 'mortis' && !!mortisAgent?.isTpChanneling?.()) || (hero === 'barrel' && !!barrelAgent?.isShieldActive?.());
   const xActiveNow = ultimate.active > 0 || bastionUltOn() || (hero === 'icemage' && iceSkiTime > 0) || (hero === 'echo' && !!heroUltimates?.echoBow?.active) || (hero === 'neon' && !!heroEAbilities2?.isNeonLaserActive?.()) || (hero === 'skye' && !!skyeAgent?.isWolfActive?.()) || (hero === 'volt' && !!heroEAbilities?.getVoltReturnState?.()) || (hero === 'brock' && (!!brockAgent?.isUltPrepared?.() || !!brockAgent?.isUltAiming?.())) || (hero === 'barrel' && !!barrelAgent?.isRageActive?.());
   // Showdown passive ability charge modifiers:
@@ -3439,7 +3465,7 @@ function pushKillEvent(ev, relay = true) {
   if (relay && mp) mpSend({ t: 'kf', ev });
 }
 const expansion=createEchoCombat({scene,camera,solids,bots,generators,fx,botOf,isRemoteMesh,lmgDamage:56.6,lmgPenetration:1.38,obscure:smokeObscure,
- remote:()=>remote,remotes:allRemotes,isMp:()=>!!mp,isGuest,team:myTeam,send:mpSend,sound,extraTargets:()=>[...turrets.meshes(),...necroAgent.minionRoots(myTeam()),...engineerStations.meshes(myTeam()),...heroUltimates.jetMissileMeshes(myTeam()),...kuferAgent.anchorMeshes(myTeam()),...skyeAgent.remoteWolfMeshes(myTeam()),...pandaAgent.getTargetMeshes(),...(gameMode==='showdown'?showdownMode.getBoxMeshes():[])],damageExtra:(object,n)=>object.userData.sdBox?showdownMode.damageBox(object.userData.sdBox,n*(showdownMode.getStatMultipliers(localUid()).dmgMul||1)):object.userData.turret?turrets.damage(object.userData.turret,n):object.userData.engStation?engineerStations.damage(object.userData.engStation,n):object.userData.jetMissile?heroUltimates.damageJetMissile(object.userData.jetMissile,n):object.userData.kuferAnchor?kuferAgent.damageAnchor(object.userData.kuferAnchor,n):object.userData.skyeWolf?skyeAgent.damageRemoteWolf(n):object.userData.necroMinion?(necroAgent.damageMinion(object.userData.necroMinion,n),true):object.userData.pandaBearHitbox?pandaAgent.damageTarget(object,n):false,
+ remote:()=>remote,remotes:allRemotes,isMp:()=>!!mp,isGuest,team:myTeam,send:mpSend,sound,extraTargets:()=>[...turrets.meshes(),...necroAgent.minionRoots(myTeam()),...engineerStations.meshes(myTeam()),...heroUltimates.jetMissileMeshes(myTeam()),...kuferAgent.anchorMeshes(myTeam()),...skyeAgent.remoteWolfMeshes(myTeam()),...pandaAgent.getTargetMeshes(),...dinodedChicken.getTargetMeshes(myTeam()),...(gameMode==='showdown'?showdownMode.getBoxMeshes():[])],damageExtra:(object,n)=>object.userData.sdBox?showdownMode.damageBox(object.userData.sdBox,n*(showdownMode.getStatMultipliers(localUid()).dmgMul||1)):object.userData.turret?turrets.damage(object.userData.turret,n):object.userData.engStation?engineerStations.damage(object.userData.engStation,n):object.userData.jetMissile?heroUltimates.damageJetMissile(object.userData.jetMissile,n):object.userData.kuferAnchor?kuferAgent.damageAnchor(object.userData.kuferAnchor,n):object.userData.skyeWolf?skyeAgent.damageRemoteWolf(n):object.userData.necroMinion?(necroAgent.damageMinion(object.userData.necroMinion,n),true):object.userData.pandaBearHitbox?pandaAgent.damageTarget(object,n):object.userData.dinoChickenHitbox?dinodedChicken.damageTarget(object,n):false,
  onDeviceDone:()=>{if(hero==='echo'){ability.active=0;updateAbilityHud();}},
  killMeta:buildKillMeta,
  friendlyFire:()=>soloAgents.isDisoriented(),damageBot:(b,n,head,dir,from,meta={})=>{const km=buildKillMeta({head,wall:meta.wall,weapon:meta.weapon??selected,point:meta.point||b.g.position});if(isGuest()){mpSend({t:'hb',i:b.index,n,head,d:dir.toArray(),from:from.toArray(),kf:km});return false;}const killed=hurtBot(b,n,dir,from);if(killed){creditKill(head);pushKillEvent({killer:HEROES[hero]?.name||'ИГРОК',killerTeam:myTeam(),victim:'БОТ',victimTeam:b.team||'red',...km});}return killed;},
@@ -3949,6 +3975,12 @@ const pandaAgent = createPandaAgent({
     return killed;
   },
   damageGen: (g, n) => playerHitBattery(g, n),
+  onLifesteal: (healAmt) => {
+    if (healAmt > 0 && applyPlayerHeal(healAmt, true)) {
+      healFx.burst(0.5);
+      sound('heal', null, 0.45);
+    }
+  },
   onHit: (killed) => {
     stats.hits++;
     sound(killed ? 'kill' : 'hitmark');
@@ -4097,6 +4129,46 @@ const dinodedAgent = createDinodedAgent({
   },
   damageGen: (g, n) => playerHitBattery(g, n),
 });
+const dinodedChicken = createDinodedChicken({
+  scene,
+  camera,
+  bots,
+  generators,
+  fx,
+  sound,
+  notify,
+  myTeam,
+  isMp: () => !!mp,
+  enemyRemotes,
+  send: mpSend,
+  playerAlive: () => started && !ended && hp > 0 && deadT <= 0 && !transit.active && bastionInvisTime <= 0,
+  groundAt: (x, z, y) => Math.max(0, groundAt(x, z, y)),
+  isBlockedPos: isBlockedBotPos,
+  findPath: (from, goal) => findPath(from, goal, colliders),
+  damageBushesInRadius: (c, r, d, syncMp = true) => damageBushesRad(c, r, d, syncMp, true),
+  damageSdBoxesInRadius: (c, r, d, syncMp = true) => damageSdBoxesRadLocal(c, r, d, syncMp),
+  damageBot: (b, n, head, dir, from, meta = {}) => {
+    const km = { weapon: meta.weaponName || 'ЦЫПЛЁНОК-КАМИКАДЗЕ', mods: { head: !!head } };
+    if (isGuest()) {
+      mpSend({ t: 'hb', i: b.index, n, head, d: dir.toArray(), from: from.toArray(), kf: km });
+      return false;
+    }
+    const killed = hurtBot(b, n, dir, from);
+    if (killed) {
+      creditKill(head);
+      pushKillEvent({ killer: HEROES[hero]?.name || 'ДИНОДЕД', killerTeam: myTeam(), victim: 'БОТ', victimTeam: b.team || 'red', ...km });
+    }
+    return killed;
+  },
+  damageRemote: (rid, n, wName) => {
+    mpSend({ t: 'dmg', ...(rid ? { to: rid } : {}), n, by: 'player', kf: { weapon: wName || 'ЦЫПЛЁНОК-КАМИКАДЗЕ', mods: {} } });
+  },
+  damageGen: (g, n) => playerHitBattery(g, n),
+  hurtLocal: (dmg, by) => {
+    if (bastionInvisTime > 0 || spawnInvuln > 0) return;
+    hurtPlayer(dmg, by || 'dinoded_chicken');
+  },
+});
 const icemageAgent = createIcemageAgent({
   scene,
   camera,
@@ -4194,6 +4266,8 @@ const tesakAgent = createTesakAgent({
   damageSdBox: damageSdBoxLocal,
   damageSdBoxesInRadius: damageSdBoxesRadLocal,
   getSdBoxes: getSdBoxesLocal,
+  onDestroyWalls: (pos, radius, ownerIsLocal) => destroyWallsAt(pos, radius, !!ownerIsLocal),
+  damageBushesInRadius: (c, r, d, syncMp = true) => damageBushesRad(c, r, d, syncMp, true),
 });
 const mortisAgent = createMortisAgent({
   scene,
@@ -4478,13 +4552,15 @@ const heroEAbilities2 = createHeroEAbilities2({
     ...kuferAgent.anchorMeshes(myTeam()),
     ...skyeAgent.remoteWolfMeshes(myTeam()),
     ...skyeAgent.jellyMeshes(myTeam()),
+    ...dinodedChicken.getTargetMeshes(myTeam()),
     ...turrets.meshes(),
     ...expansion.deviceMeshes(),
     ...generators.filter((g) => g.health > 0).map((g) => g.g),
   ],
-  isExtraLaserObject: (obj) => !!(obj.userData?.engStation || obj.userData?.jetMissile || obj.userData?.kuferAnchor || obj.userData?.skyeWolf || obj.userData?.skyeJelly || obj.userData?.necroMinion || obj.userData?.turret || obj.userData?.revealDevice || generators.find((g) => g.g === obj || g.g.getObjectById(obj.id))),
+  isExtraLaserObject: (obj) => !!(obj.userData?.engStation || obj.userData?.jetMissile || obj.userData?.kuferAnchor || obj.userData?.skyeWolf || obj.userData?.skyeJelly || obj.userData?.dinoChickenHitbox || obj.userData?.necroMinion || obj.userData?.turret || obj.userData?.revealDevice || generators.find((g) => g.g === obj || g.g.getObjectById(obj.id))),
   handleExtraLaserHit: (obj, dmg, point) => {
     if (obj.userData?.sdBox) { showdownMode.damageBox(obj.userData.sdBox, dmg * (showdownMode.getStatMultipliers(localUid()).dmgMul || 1)); fx.sparks(point, null, 'bot', 8, 3); return true; }
+    if (obj.userData?.dinoChickenHitbox) { dinodedChicken.damageTarget(obj, dmg); fx.sparks(point, null, 'bot', 8, 3); return true; }
 if (obj.userData?.engStation) { engineerStations.damage(obj.userData.engStation, dmg); fx.sparks(point, null, 'bot', 8, 3); return true; }
     if (obj.userData?.jetMissile) { heroUltimates.damageJetMissile(obj.userData.jetMissile, dmg); fx.sparks(point, null, 'bot', 8, 3); return true; }
     if (obj.userData?.kuferAnchor) { kuferAgent.damageAnchor(obj.userData.kuferAnchor, dmg); fx.sparks(point, null, 'bot', 8, 3); return true; }
@@ -4768,9 +4844,7 @@ function syncReturnLobbyButtons() {
   const specBtn = document.querySelector('#specLobbyBtn');
   const isNet = !!(mp || link);
   const label = isNet ? 'В СЕТЕВОЕ ЛОББИ' : 'В ЛОББИ';
-  const showInPause = isNet
-    ? !!(mp && started && (gameMode !== 'showdown' || sdEliminated || ended))
-    : !!(started && gameMode === 'showdown' && (sdEliminated || ended));
+  const showInPause = !!started;
   const showInRes = true;
   if (pauseBtn) {
     pauseBtn.textContent = label;
@@ -4795,6 +4869,7 @@ function returnToNetworkLobby(fromNet = false) {
   wallDestroyer?.reset?.(gameMode === 'classic');
   brockAgent?.reset?.();
   pandaAgent?.reset?.();
+  dinodedChicken?.reset?.();
   try { if (document.pointerLockElement) document.exitPointerLock(); } catch {}
   showdownMode?.deactivate?.();
   hotzoneMode?.deactivate?.();
@@ -5055,6 +5130,7 @@ function restoreClassicArena() {
   wallDestroyer?.reset?.(true);
   brockAgent?.reset?.();
   pandaAgent?.reset?.();
+  dinodedChicken?.reset?.();
   scene.background = new THREE.Color(0xa9cbd5);
   scene.fog = new THREE.Fog(0xa9cbd5, 84, 430);
   if (classicArenaSnapshot) {
@@ -5124,6 +5200,7 @@ function enterBrawlArena(targetMode, mpRoster = null) {
   wallDestroyer?.reset?.(false);
   brockAgent?.reset?.();
   pandaAgent?.reset?.();
+  dinodedChicken?.reset?.();
   syncTowerBarriers(false);
   const keepSet = new Set([camera]);
   for (const b of bots) keepSet.add(b.g);
@@ -5647,7 +5724,7 @@ function startReload() {
   const ultReloadMul = hero === 'barley' && ultimate.active > 0 ? 0.5 : 1;
   const barrelRageReloadMul = hero === 'barrel' ? barrelAgent.rageReloadDurationMultiplier() : 1;
   const novaSmokeReloadMul = hero === 'nova' && heroUltimates.isInNovaSmoke(camera.position, myTeam()) ? 1 / 1.5 : 1;
-  const dur = (RELOAD_T[selected] ?? 2.0) * boostReloadMul * potionReloadMul * ultReloadMul * barrelRageReloadMul * novaSmokeReloadMul;
+  const dur = (selected === 27 ? 1.4 : (RELOAD_T[selected] ?? 2.0)) * boostReloadMul * potionReloadMul * ultReloadMul * barrelRageReloadMul * novaSmokeReloadMul; // Panda sphere reload -0.6 s (2.0 -> 1.4 s)
   wr.total = dur;
   wr.time = dur;
   wr.phase = 0;
@@ -6228,6 +6305,7 @@ function fireBarrelShotgun() {
     ...skyeAgent.jellyMeshes(myTeam()),
     ...fadeAgent.prowlerMeshes(myTeam()),
     ...fadeAgent.hauntHeadMeshes(myTeam()),
+    ...dinodedChicken.getTargetMeshes(myTeam()),
     ...expansion.deviceMeshes(),
     ...turrets.meshes(),
     ...bots.filter((b) => b.alive && (b.team !== myTeam() || soloAgents.isDisoriented())).map((b) => b.g),
@@ -6258,6 +6336,7 @@ function fireBarrelShotgun() {
       if (hit.object.userData.jetMissile) { if (heroUltimates.damageJetMissile(hit.object.userData.jetMissile, pDmg)) hitAny = true; end = hit.point; break; }
       if (hit.object.userData.kuferAnchor) { if (kuferAgent.damageAnchor(hit.object.userData.kuferAnchor, pDmg)) hitAny = true; end = hit.point; break; }
       if (hit.object.userData.skyeWolf) { if (skyeAgent.damageRemoteWolf(pDmg)) hitAny = true; end = hit.point; break; }
+      if (hit.object.userData.dinoChickenHitbox) { if (dinodedChicken.damageTarget(hit.object, pDmg)) hitAny = true; end = hit.point; pelletStopped = true; break; }
       if (hit.object.userData.fadeProwler) { if (fadeAgent.damageProwler(hit.object.userData.fadeProwler, pDmg)) hitAny = true; end = hit.point; pelletStopped = true; break; }
       if (hit.object.userData.fadeHauntHead) { if (fadeAgent.damageHauntHead(hit.object.userData.fadeHauntHead, 1)) hitAny = true; end = hit.point; pelletStopped = true; break; }
       if (hit.object.userData.skyeJelly) { if (skyeAgent.damageJelly(hit.object.userData.skyeJelly, pDmg)) hitAny = true; end = hit.point; pelletStopped = true; break; }
@@ -6340,6 +6419,7 @@ function fireShorty() {
     ...skyeAgent.jellyMeshes(myTeam()),
     ...fadeAgent.prowlerMeshes(myTeam()),
     ...fadeAgent.hauntHeadMeshes(myTeam()),
+    ...dinodedChicken.getTargetMeshes(myTeam()),
     ...expansion.deviceMeshes(),
     ...turrets.meshes(),
     ...bots.filter((b) => b.alive && (b.team !== myTeam() || soloAgents.isDisoriented())).map((b) => b.g),
@@ -6369,6 +6449,7 @@ function fireShorty() {
       if (hit.object.userData.jetMissile) { if (heroUltimates.damageJetMissile(hit.object.userData.jetMissile, dTier)) hitAny = true; end = hit.point; break; }
       if (hit.object.userData.kuferAnchor) { if (kuferAgent.damageAnchor(hit.object.userData.kuferAnchor, dTier)) hitAny = true; end = hit.point; break; }
       if (hit.object.userData.skyeWolf) { if (skyeAgent.damageRemoteWolf(dTier / pattern.length)) hitAny = true; end = hit.point; break; }
+      if (hit.object.userData.dinoChickenHitbox) { if (dinodedChicken.damageTarget(hit.object, dTier / pattern.length)) hitAny = true; end = hit.point; stopped = true; break; }
       if (hit.object.userData.fadeProwler) { if (fadeAgent.damageProwler(hit.object.userData.fadeProwler, dTier / pattern.length)) hitAny = true; end = hit.point; stopped = true; break; }
       if (hit.object.userData.fadeHauntHead) { if (fadeAgent.damageHauntHead(hit.object.userData.fadeHauntHead, 1)) hitAny = true; end = hit.point; stopped = true; break; }
       if (hit.object.userData.skyeJelly) { if (skyeAgent.damageJelly(hit.object.userData.skyeJelly, dTier / pattern.length)) hitAny = true; end = hit.point; stopped = true; break; }
@@ -6450,7 +6531,7 @@ function fireShotgun() {
   camera.updateMatrixWorld(true);
   const from=camera.position.clone(), right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0), up=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
   ray.setFromCamera(new THREE.Vector2(0,0),camera);const forward=ray.ray.direction.clone();
-  const targets=[...solids,...necroAgent.minionRoots(myTeam()),...engineerStations.meshes(myTeam()),...heroEAbilities2.mineMeshes(myTeam()),...heroUltimates.jetMissileMeshes(myTeam()),...kuferAgent.anchorMeshes(myTeam()),...skyeAgent.remoteWolfMeshes(myTeam()),...skyeAgent.jellyMeshes(myTeam()),...fadeAgent.prowlerMeshes(myTeam()),...fadeAgent.hauntHeadMeshes(myTeam()),...expansion.deviceMeshes(),...turrets.meshes(),...bots.filter(b=>b.alive&&(b.team!==myTeam()||soloAgents.isDisoriented())).map(b=>b.g),...(mp?hittableRemoteMeshes():[]),...generators.filter(g=>g.health>0).map(g=>g.g)];
+  const targets=[...solids,...necroAgent.minionRoots(myTeam()),...engineerStations.meshes(myTeam()),...heroEAbilities2.mineMeshes(myTeam()),...heroUltimates.jetMissileMeshes(myTeam()),...kuferAgent.anchorMeshes(myTeam()),...skyeAgent.remoteWolfMeshes(myTeam()),...skyeAgent.jellyMeshes(myTeam()),...fadeAgent.prowlerMeshes(myTeam()),...fadeAgent.hauntHeadMeshes(myTeam()),...dinodedChicken.getTargetMeshes(myTeam()),...expansion.deviceMeshes(),...turrets.meshes(),...bots.filter(b=>b.alive&&(b.team!==myTeam()||soloAgents.isDisoriented())).map(b=>b.g),...(mp?hittableRemoteMeshes():[]),...generators.filter(g=>g.health>0).map(g=>g.g)];
   for(const b of bots) if(b.alive)b.g.updateMatrixWorld(true);
   if(mp) for(const r of remotes.values()) if(r.g) r.g.updateMatrixWorld(true);
   const botDamage=new Map(), genDamage=new Map(), remoteDamage=new Map(), tracerPoints=[];
@@ -6472,6 +6553,7 @@ function fireShotgun() {
    if(hit.object.userData.jetMissile){if(heroUltimates.damageJetMissile(hit.object.userData.jetMissile,sgDmg(hit.distance)))hitAny=true;end=hit.point;break;}
       if(hit.object.userData.kuferAnchor){if(kuferAgent.damageAnchor(hit.object.userData.kuferAnchor,sgDmg(hit.distance)))hitAny=true;end=hit.point;break;}
       if(hit.object.userData.skyeWolf){if(skyeAgent.damageRemoteWolf(sgDmg(hit.distance)))hitAny=true;end=hit.point;break;}
+      if(hit.object.userData.dinoChickenHitbox){if(dinodedChicken.damageTarget(hit.object,sgDmg(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
       if(hit.object.userData.fadeProwler){if(fadeAgent.damageProwler(hit.object.userData.fadeProwler,sgDmg(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
       if(hit.object.userData.fadeHauntHead){if(fadeAgent.damageHauntHead(hit.object.userData.fadeHauntHead,1))hitAny=true;end=hit.point;pelletStopped=true;break;}
       if(hit.object.userData.skyeJelly){if(skyeAgent.damageJelly(hit.object.userData.skyeJelly,sgDmg(hit.distance)))hitAny=true;end=hit.point;pelletStopped=true;break;}
@@ -6698,6 +6780,7 @@ function fireBarleyRevolver(chargeRatio) {
     ...skyeAgent.jellyMeshes(myTeam()),
     ...fadeAgent.prowlerMeshes(myTeam()),
     ...fadeAgent.hauntHeadMeshes(myTeam()),
+    ...dinodedChicken.getTargetMeshes(myTeam()),
     ...bots.filter((b) => b.alive && (b.team !== myTeam() || soloAgents.isDisoriented())).map((b) => b.g),
     ...(mp ? hittableRemoteMeshes() : []),
     ...generators.filter((g) => g.health > 0).map((g) => g.g),
@@ -6715,6 +6798,7 @@ function fireBarleyRevolver(chargeRatio) {
     if (h.object.userData.jetMissile) { if (heroUltimates.damageJetMissile(h.object.userData.jetMissile, bodyDmg)) hitAny = true; end = h.point; break; }
     if (h.object.userData.kuferAnchor) { if (kuferAgent.damageAnchor(h.object.userData.kuferAnchor, bodyDmg)) hitAny = true; end = h.point; break; }
     if (h.object.userData.skyeWolf) { if (skyeAgent.damageRemoteWolf(bodyDmg)) hitAny = true; end = h.point; break; }
+    if (h.object.userData.dinoChickenHitbox) { if (dinodedChicken.damageTarget(h.object, bodyDmg)) hitAny = true; end = h.point; revStopped = true; break; }
     if (h.object.userData.fadeProwler) { if (fadeAgent.damageProwler(h.object.userData.fadeProwler, bodyDmg)) hitAny = true; end = h.point; revStopped = true; break; }
     if (h.object.userData.fadeHauntHead) { if (fadeAgent.damageHauntHead(h.object.userData.fadeHauntHead, 1)) hitAny = true; end = h.point; revStopped = true; break; }
     if (h.object.userData.skyeJelly) { if (skyeAgent.damageJelly(h.object.userData.skyeJelly, bodyDmg)) hitAny = true; end = h.point; revStopped = true; break; }
@@ -6893,6 +6977,7 @@ function shoot(burstStep = false) {
     ...skyeAgent.jellyMeshes(myTeam()),
     ...fadeAgent.prowlerMeshes(myTeam()),
     ...fadeAgent.hauntHeadMeshes(myTeam()),
+    ...dinodedChicken.getTargetMeshes(myTeam()),
     ...expansion.deviceMeshes(),
     ...turrets.meshes(),
     ...bots.filter((b) => b.team !== myTeam() || soloAgents.isDisoriented()).map((b) => b.g),
@@ -6934,6 +7019,7 @@ function shoot(burstStep = false) {
     if (h.object.userData.jetMissile) { if (heroUltimates.damageJetMissile(h.object.userData.jetMissile, calcWeaponHitDmg(false, throughWall, penFactor))) hitAny = true; end = h.point; break; }
     if (h.object.userData.kuferAnchor) { if (kuferAgent.damageAnchor(h.object.userData.kuferAnchor, calcWeaponHitDmg(false, throughWall, penFactor))) hitAny = true; end = h.point; break; }
     if (h.object.userData.skyeWolf) { if (skyeAgent.damageRemoteWolf(calcWeaponHitDmg(false, throughWall, penFactor))) hitAny = true; end = h.point; break; }
+    if (h.object.userData.dinoChickenHitbox) { if (dinodedChicken.damageTarget(h.object, calcWeaponHitDmg(false, throughWall, penFactor))) hitAny = true; end = h.point; shootStopped = true; break; }
     if (h.object.userData.fadeProwler) { if (fadeAgent.damageProwler(h.object.userData.fadeProwler, calcWeaponHitDmg(false, throughWall, penFactor))) hitAny = true; end = h.point; shootStopped = true; break; }
     if (h.object.userData.fadeHauntHead) { if (fadeAgent.damageHauntHead(h.object.userData.fadeHauntHead, 1)) { hitAny = true; headHit = true; } end = h.point; shootStopped = true; break; }
     if (h.object.userData.skyeJelly) { if (skyeAgent.damageJelly(h.object.userData.skyeJelly, calcWeaponHitDmg(false, throughWall, penFactor))) hitAny = true; end = h.point; shootStopped = true; break; }
@@ -8364,6 +8450,11 @@ function startSoloMatch() {
   }
   resetMatchTransientState();
   applyHero(menuHero);
+  blastVel.set(0, 0, 0);
+  vy = 0;
+  playerPull = null;
+  onGround = true;
+  respawnPlayer();
   ended = false;
   paused = false;
   deadT = 0;
@@ -9380,6 +9471,72 @@ function botShootSkyeWolf(b, dt) {
   return true;
 }
 
+// Bots also target and shoot Panda's summoned Bear when they see it!
+function botShootPandaBear(b, dt) {
+  const bTeam = b.team || 'red';
+  const bt = pandaAgent.bearTargetForBot(bTeam);
+  if (!bt) {
+    b.bearAimTime = 0;
+    return false;
+  }
+  const from = b.g.position.clone().add(new THREE.Vector3(0, 1.38, 0));
+  const bDist = bt.pos.distanceTo(from);
+  if (bDist > 42 || visibility.blocked(from, bt.pos) || smokeObscure(from, bt.pos)) {
+    b.bearAimTime = 0;
+    return false;
+  }
+  // If an enemy human is clearly visible and noticeably closer, target the human first.
+  const foeHumans = [];
+  if (bTeam !== myTeam() && hp > 0 && deadT <= 0 && !transit.active && bastionInvisTime <= 0) {
+    foeHumans.push(skyeAgent?.tranceEye?.() || camera.position);
+  }
+  if (mp) {
+    for (const r of remotes.values()) if (r.alive && !r.invulnerable && r.team !== bTeam) foeHumans.push(r.eye);
+  }
+  const foeHumanPt = foeHumans.sort((a, c) => a.distanceTo(from) - c.distanceTo(from))[0] || null;
+  if (foeHumanPt && foeHumanPt.distanceTo(from) + 2.5 < bDist && !visibility.blocked(from, foeHumanPt) && !smokeObscure(from, foeHumanPt)) {
+    b.bearAimTime = 0;
+    return false;
+  }
+  const delta = bt.pos.clone().sub(from);
+  const error = slewBotAim(b, delta, dt, botTurnRate() * 1.15);
+  if (error < 0.24) b.bearAimTime = Math.min(2.0, (b.bearAimTime || 0) + dt);
+  else b.bearAimTime = Math.max(0, (b.bearAimTime || 0) - dt * 0.6);
+  if (b.reloading > 0) {
+    b.reloading = Math.max(0, b.reloading - dt);
+    if (b.reloading <= 0) {
+      b.mag = b.heroBot === 'barley' ? BARLEY_BOT_MAG : b.heroBot === '6luX4' ? LUX_BOT_MAG : b.heroBot === 'nova' ? NOVA_BOT_MAG : (b.gemWeapon?.mag || BOT_MAG_CAP);
+    }
+    return true;
+  }
+  if ((b.bearAimTime || 0) < BOT_FIRE_REACT_DELAY || b.cooldown > 0) return true;
+  if (b.mag === undefined) b.mag = b.heroBot === 'barley' ? BARLEY_BOT_MAG : b.heroBot === '6luX4' ? LUX_BOT_MAG : b.heroBot === 'nova' ? NOVA_BOT_MAG : BOT_MAG_CAP;
+  let dmg = 16, rate = 0.14, col = 0xff586a, sfx = 'rifle';
+  if (b.heroBot === 'barley') { dmg = 60; rate = 0.30; col = 0xffb838; sfx = 'pistol'; }
+  else if (b.heroBot === '6luX4') { dmg = 18; rate = LUX_BOT_FIRE_INTERVAL; col = 0xff91cb; sfx = 'silenced'; }
+  else if (b.heroBot === 'nova') { dmg = 12; rate = NOVA_BOT_FIRE_INTERVAL; col = 0xc084fc; sfx = 'rifle'; }
+  b.cooldown = rate;
+  b.mag--;
+  if (b.mag <= 0) b.reloading = b.heroBot === 'barley' ? 2.0 : b.heroBot === '6luX4' ? LUX_BOT_RELOAD : b.heroBot === 'nova' ? NOVA_BOT_RELOAD : BOT_RELOAD_TIME;
+  const effDiff = activeBotDifficulty();
+  const hitProb = effDiff === 'hard' ? 0.90 : effDiff === 'easy' ? 0.60 : 0.78;
+  const hit = Math.random() < hitProb;
+  const end = bt.pos.clone();
+  if (!hit) {
+    end.x += (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.45);
+    end.z += (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.45);
+  }
+  const geo = new THREE.BufferGeometry().setFromPoints([from, end]);
+  const mat = new THREE.LineBasicMaterial({ color: col });
+  const tr = new THREE.Line(geo, mat);
+  scene.add(tr);
+  setTimeout(() => { scene.remove(tr); geo.dispose(); mat.dispose(); }, 80);
+  if (mp) mpShots.push([r2(from.x), r2(from.y), r2(from.z), r2(end.x), r2(end.y), r2(end.z), bTeam === 'blue' ? 1 : 0]);
+  sound(sfx, from, 0.72);
+  if (hit) pandaAgent.damageBear(dmg);
+  return true;
+}
+
 function botAttack(b, dt) {
   // Gift Steal: a bot carrying a gift CANNOT shoot or swing melee!
   if (gameMode === 'giftsteal' && giftMode.botHasGift(b)) {
@@ -9549,8 +9706,9 @@ function botAttack(b, dt) {
   b.cooldown -= dt * (b.slowTime > 0 ? .5 : 1) * (b.boostTime > 0 ? 1.15 : 1) * (b.potionFuryTime > 0 ? ALCH_POTION_FURY_MUL : 1) * botNovaSlow * botNovaBuff;
   // If trapped inside a Kufer tripwire, prioritize aiming at & destroying one of the two anchor mounts before the 3 s stun hits!
   if (botShootKuferAnchor(b, dt)) { b.fight = false; b.chase = false; return true; }
-  // Shoot Skye's 120 HP Wolf if visible (or shoot Skye's trance body below if Skye is closer)!
+  // Shoot Skye's 120 HP Wolf or Panda's summoned Bear if visible!
   if (botShootSkyeWolf(b, dt)) { b.fight = true; b.chase = false; return true; }
+  if (botShootPandaBear(b, dt)) { b.fight = true; b.chase = false; return true; }
   // Do NOT wipe b.aggro immediately on smoke/bush LOS loss — let the tactical 2.5 s hold & sound-flank system manage aggro!
   if(!wh&&!botHumanVisible(b)&&turrets.botAttack(b,dt))return true;
   if(b.turretTarget){b.turretTarget=null;b.aimTime=0;}
@@ -10382,14 +10540,12 @@ function pickTunnelBoost(customPos = null) {
   updateStatusHud();
 }
 function pickMedkit(k) {
-  const healed = applyPlayerHeal(playerMaxHp() - hp);
+  const healed = applyPlayerHeal(playerMaxHp() - hp, true);
   if (healed) {
     stats.healed++;
     notify('+ АПТЕЧКА · ЗДОРОВЬЕ ВОССТАНОВЛЕНО');
     sound('heal');
     healFx.burst(1.3);
-  } else {
-    notify('АПТЕЧКА ПОТРАЧЕНА · УРОН < 1.5 С');
   }
   const p = new THREE.Vector3(k.x, k.y + 0.6, k.z);
   fx.sparks(p, null, 'heal', 26, 3);
@@ -10412,6 +10568,9 @@ function hurtBot(b, dmg, dir, from, dot = false, attackerUid = null, attackerTea
   const effAttTeam = attackerTeam || myTeam();
   if (effAttUid === localUid() && b.team !== myTeam() && effAttUid !== 'poison' && dmg > 0) {
     markLocalDealtDamage();
+    if (hero === 'panda' && pandaAgent.isQBuffActive() && applyPlayerHeal(dmg * PANDA_Q_LIFESTEAL_RATIO, true)) {
+      healFx.burst(0.45);
+    }
   }
   if (gameMode === 'showdown' && effAttUid !== 'poison') {
     dmg *= showdownMode.getStatMultipliers(effAttUid).dmgMul || 1;
@@ -10465,7 +10624,7 @@ function creditKill(head, pvp) {
   lastKilledWasHeroBot = false;
   // Hero Bots imitate real players -> killing one awards FULL PvP points (+3 Q & +3 X charge, same as killing a real player!)
   const countsAsPlayer = !!(pvp || wasHeroBot);
-  const qActiveNow = ability.active > 0 || (hero === 'volt' && (!!beacon.position || transit.active)) || (hero === 'necromancer' && necroHealTime > 0) || (hero === 'skye' && !!skyeAgent?.hasActiveHawk?.()) || (hero === 'icemage' && icemageAgent?.getChargeState?.()?.mode === 'q') || (hero === 'brock' && !!brockAgent?.isMegaArmed?.());
+  const qActiveNow = ability.active > 0 || (hero === 'volt' && (!!beacon.position || transit.active)) || (hero === 'necromancer' && necroHealTime > 0) || (hero === 'skye' && !!skyeAgent?.hasActiveHawk?.()) || (hero === 'icemage' && icemageAgent?.getChargeState?.()?.mode === 'q') || (hero === 'brock' && !!brockAgent?.isMegaArmed?.()) || (hero === 'panda' && !!pandaAgent?.isQBuffActive?.());
   const eActiveNow = eActiveTimer > 0 || (hero === 'bibi' && bibiEHealTime > 0) || (hero === 'tesak' && tesakEBoostTime > 0) || (hero === 'icemage' && icemageAgent?.getChargeState?.()?.mode === 'e') || (hero === 'jet' && !!heroEAbilities?.isFlareDashing?.()) || (hero === '6luX4' && !!soloAgents?.hasActiveLuxFlash?.()) || (hero === 'mortis' && !!mortisAgent?.isTpChanneling?.()) || (hero === 'barrel' && !!barrelAgent?.isShieldActive?.());
   const xActiveNow = ultimate.active > 0 || bastionUltOn() || (hero === 'icemage' && iceSkiTime > 0) || (hero === 'echo' && !!heroUltimates?.echoBow?.active) || (hero === 'neon' && !!heroEAbilities2?.isNeonLaserActive?.()) || (hero === 'skye' && !!skyeAgent?.isWolfActive?.()) || (hero === 'volt' && !!heroEAbilities?.getVoltReturnState?.()) || (hero === 'brock' && (!!brockAgent?.isUltPrepared?.() || !!brockAgent?.isUltAiming?.()));
   if (Q_HEROES.includes(hero) && !qActiveNow) { charge.add(countsAsPlayer ? 3 : 1); }
@@ -11444,6 +11603,8 @@ function mpMessage(m, net) {
     dinodedAgent.receiveBarrel(m, senderRemote.team);
   } else if (m.t === 'dinoUlt') {
     dinodedAgent.receiveUlt(m, senderRemote.team);
+  } else if (m.t === 'dinoChicken' || m.t === 'dinoChickenHit') {
+    dinodedChicken.receive(m, senderRemote?.team, senderRemote);
   } else if (m.t === 'iceOrb') {
     icemageAgent.receiveOrb(m, senderRemote.team);
   } else if (m.t === 'iceSkis' && senderRemote) {
@@ -12560,7 +12721,7 @@ function update(dt) {
     const sdKnifeMul = gameMode === 'showdown' && isKnifeOrTesakFists ? 1.13 * 1.14 : 1;
     const nonSdKnifeMul = gameMode !== 'showdown' && isKnifeOrTesakFists ? 1.08 : 1;
     const baseMoveSpd =
-      (mortisAgent.isTpChanneling() || mortisAgent.isDashing() || barrelAgent.isRolling() ? 0 : 1) * (canShiftSprint ? 9 : 5) * ([1,.8,.7,1,1.012,.8,.8,.75,1.2,.91,.8,1.2,.92,.9,1,1.121,0.92,1.2,0.92,1.05,0.98,0.95,0.95,0.82,1.0,0.95,1.0][selected] ?? 0.95) * sdMoveMul * sdKnifeMul * nonSdKnifeMul * (crouching ? 0.55 : 1) * (!invisImmune && ability.slow > 0 ? 0.5 : 1) * barleySlowMul * milliWallMoveMul * (playerShield > 0 ? 1.3 : 1) * (boost.time > 0 ? 1.2 : 1) * (alchPotion.speed > 0 ? ALCH_POTION_SPEED_MUL : 1) * (hero === 'tesak' && tesakEBoostTime > 0 ? 1.4 : 1) * (hero === 'ricochet' && ricochetETime > 0 ? 1.6 : 1) * (hero === 'barrel' ? barrelAgent.rageMoveMultiplier() : 1) * (invisImmune ? 1.8 : 1) * (hero === 'jet' && (jet.active || jet.glide) ? 0.78 : 1) * novaMoveMul * kuferMoveMul * PLAYER_MOVE_SPEED_SCALE * dt;
+      (mortisAgent.isTpChanneling() || mortisAgent.isDashing() || barrelAgent.isRolling() ? 0 : 1) * (canShiftSprint ? 9 : 5) * ([1,.8,.7,1,1.012,.8,.8,.75,1.2,.91,.8,1.2,.92,.9,1,1.121,0.92,1.2,0.92,1.05,0.98,0.95,0.95,0.82,1.0,0.95,1.0][selected] ?? 0.95) * sdMoveMul * sdKnifeMul * nonSdKnifeMul * (crouching ? 0.55 : 1) * (!invisImmune && ability.slow > 0 ? 0.5 : 1) * barleySlowMul * milliWallMoveMul * (playerShield > 0 ? 1.3 : 1) * (boost.time > 0 ? 1.2 : 1) * (alchPotion.speed > 0 ? ALCH_POTION_SPEED_MUL : 1) * (hero === 'tesak' && tesakEBoostTime > 0 ? 1.4 : 1) * (hero === 'panda' && pandaAgent.isQBuffActive() ? PANDA_Q_SPEED_MUL : 1) * (hero === 'ricochet' && ricochetETime > 0 ? 1.6 : 1) * (hero === 'barrel' ? barrelAgent.rageMoveMultiplier() : 1) * (invisImmune ? 1.8 : 1) * (hero === 'jet' && (jet.active || jet.glide) ? 0.78 : 1) * novaMoveMul * kuferMoveMul * PLAYER_MOVE_SPEED_SCALE * dt;
     if (fwdIn !== 0 || sideIn !== 0) {
       if (hero === 'icemage' && iceSkiTime > 0) {
         // IceMage E (Ice Skis): exact 3x movement speed FORWARD & BACKWARD ONLY, normal 1x strafe!

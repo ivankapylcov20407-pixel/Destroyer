@@ -205,9 +205,12 @@ export function createEffects(scene) {
     x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0,
     rx: 0, ry: 0, rz: 0, avx: 0, avy: 0, avz: 0, size: 0.28,
   }));
-  let cubeHead = 0, cubesDirty = false, activeCubes = 0;
+  let cubeHead = 0, cubesDirty = false, colorsDirty = false, activeCubes = 0, frameCubesSpawned = 0;
+  const MAX_CUBES_PER_FRAME = 48;
 
   function spawnVoxelCube({ x, y, z, vx, vy, vz, size, colorHex, hslShift = 0, life = 1.25, grav = 18.5, bounce = 0.38 }) {
+    if (frameCubesSpawned >= MAX_CUBES_PER_FRAME) return;
+    frameCubesSpawned++;
     cubeMesh.visible = true;
     const idx = cubeHead;
     cubeHead = (cubeHead + 1) % MAX_CUBES;
@@ -234,24 +237,28 @@ export function createEffects(scene) {
     }
     cubeMesh.setColorAt(idx, _dCol);
     cubesDirty = true;
+    colorsDirty = true;
   }
 
   // Shatters a wall block into a lightweight 3D voxel burst of solid cubes that scatter, bounce, and disappear!
-  function shatterWall(p, size = [1.5, 2.4, 1.5], colorHex = 0xb87648) {
+  function shatterWall(p, size = [1.5, 2.4, 1.5], colorHex = 0xb87648, maxCubes = 0, skipFlash = false) {
     if (!p) return;
     const w = Math.max(0.6, Array.isArray(size) ? (size[0] || 1.4) : 1.4);
     const h = Math.max(0.8, Array.isArray(size) ? (size[1] || 2.2) : 2.2);
     const d = Math.max(0.6, Array.isArray(size) ? (size[2] || 1.4) : 1.4);
     const nx = 2;
-    const ny = Math.max(2, Math.min(3, Math.round(h / 0.85)));
+    const ny = maxCubes > 0 && maxCubes <= 6 ? 2 : Math.max(2, Math.min(3, Math.round(h / 0.85)));
     const nz = 2;
     const cellW = w / nx, cellH = h / ny, cellD = d / nz;
     const baseCube = Math.max(0.32, Math.min(0.52, Math.min(cellW, cellH, cellD) * 0.85));
     const baseY = Math.max(0, p.y - h * 0.5);
+    let spawned = 0;
 
     for (let iy = 0; iy < ny; iy++) {
       for (let ix = 0; ix < nx; ix++) {
         for (let iz = 0; iz < nz; iz++) {
+          if (maxCubes > 0 && spawned >= maxCubes) break;
+          spawned++;
           const ox = (ix + 0.5 - nx * 0.5) * cellW + (Math.random() - 0.5) * cellW * 0.18;
           const oy = (iy + 0.5) * cellH;
           const oz = (iz + 0.5 - nz * 0.5) * cellD + (Math.random() - 0.5) * cellD * 0.18;
@@ -276,20 +283,24 @@ export function createEffects(scene) {
         }
       }
     }
-    if (cubeMesh.instanceColor) cubeMesh.instanceColor.needsUpdate = true;
-    flash(new THREE.Vector3(p.x, Math.max(0.5, p.y), p.z), colorHex || 0xd49a6a, Math.max(2.0, Math.min(3.8, (w + d) * 0.72)), 0.24);
+    if (!skipFlash) {
+      flash(new THREE.Vector3(p.x, Math.max(0.5, p.y), p.z), colorHex || 0xd49a6a, Math.max(2.0, Math.min(3.8, (w + d) * 0.72)), 0.24);
+    }
   }
 
-  // Shatters a bush into a 3x3x3 = 27-voxel burst of small foliage cubes that tumble, bounce, and vanish over time!
-  function shatterBush(p, colorHex = 0x38c246) {
-    if (!p) return;
+  // Shatters a bush into a lightweight voxel burst (capped by per-frame budget so big barrel blasts never freeze!)
+  function shatterBush(p, colorHex = 0x38c246, maxCubes = 14) {
+    if (!p || frameCubesSpawned >= MAX_CUBES_PER_FRAME) return;
     const nx = 3, ny = 3, nz = 3;
     const w = 1.35, h = 1.55, d = 1.35;
     const cellW = w / nx, cellH = h / ny, cellD = d / nz;
     const baseCube = 0.30;
+    let spawned = 0;
     for (let iy = 0; iy < ny; iy++) {
       for (let ix = 0; ix < nx; ix++) {
         for (let iz = 0; iz < nz; iz++) {
+          if (frameCubesSpawned >= MAX_CUBES_PER_FRAME || (maxCubes > 0 && spawned >= maxCubes)) return;
+          spawned++;
           const ox = (ix + 0.5 - nx * 0.5) * cellW + (Math.random() - 0.5) * 0.14;
           const oy = 0.18 + (iy + 0.5) * cellH;
           const oz = (iz + 0.5 - nz * 0.5) * cellD + (Math.random() - 0.5) * 0.14;
@@ -313,7 +324,6 @@ export function createEffects(scene) {
         }
       }
     }
-    if (cubeMesh.instanceColor) cubeMesh.instanceColor.needsUpdate = true;
   }
 
   function clearDebris() {
@@ -326,6 +336,7 @@ export function createEffects(scene) {
   }
 
   function update(dt) {
+    frameCubesSpawned = 0;
     let live = 0, changed = sparksDirty;
     sparksDirty = false;
     for (let i = 0; i < N; i++) {
@@ -411,6 +422,10 @@ export function createEffects(scene) {
         cubeMesh.setMatrixAt(i, _dObj.matrix);
       }
       if (cChanged) cubeMesh.instanceMatrix.needsUpdate = true;
+      if (colorsDirty && cubeMesh.instanceColor) {
+        cubeMesh.instanceColor.needsUpdate = true;
+        colorsDirty = false;
+      }
       if (activeCubes <= 0) cubeMesh.visible = false;
     }
 

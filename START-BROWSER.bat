@@ -21,12 +21,15 @@ if not exist "node_modules\ws\package.json" (
   exit /b 1
  )
 )
-if not exist "dist\index.html" (
- if exist "node_modules\.bin\vite.cmd" (
-  call npm run build
- ) else (
-  node tools/build-standalone.mjs
- )
+if exist "node_modules\.bin\vite.cmd" (
+ call npm run build
+) else (
+ node tools/build-standalone.mjs
+)
+if errorlevel 1 (
+ echo Build failed. Send the last error lines.
+ pause
+ exit /b 1
 )
 node tools/serve-game.mjs --open
 pause

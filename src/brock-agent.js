@@ -46,7 +46,7 @@ export const BROCK_ULT_DURATION = 3.0;              // 3.0 s continuous lobbed r
 export const BROCK_ULT_ROCKET_R = 4.4;              // 2x larger blast radius per ult rocket (4.4 m!)
 export const BROCK_ULT_ROCKET_DMG = 80;
 
-const ULT_GRAVITY = 28.0;
+const ULT_GRAVITY = 36.0;
 const UP_AXIS = new THREE.Vector3(0, 1, 0);
 const DOWN_AXIS = new THREE.Vector3(0, -1, 0);
 
@@ -219,10 +219,21 @@ export function createBrockAgent(o) {
   targetMarker.scale.setScalar(BROCK_ULT_RADIUS);
   projGroup.add(targetMarker);
 
+  function getSolidRaycastTargets() {
+    const src = o.solids || [];
+    const out = [];
+    for (let i = 0; i < src.length; i++) {
+      const m = src[i];
+      if (!m || m.userData?.oneWayBarrier || m.material?.visible === false) continue;
+      out.push(m);
+    }
+    return out;
+  }
+
   function sampleGroundY(x, z, refY = 6) {
     downRay.set(new THREE.Vector3(x, Math.max(refY + 4, 8), z), DOWN_AXIS);
     downRay.far = Math.max(24, refY + 14);
-    const hit = downRay.intersectObjects(o.solids || [], false)[0];
+    const hit = downRay.intersectObjects(getSolidRaycastTargets(), false)[0];
     if (hit) return hit.point.y;
     return Math.max(0, o.groundAt?.(x, z, 0) ?? 0);
   }
@@ -242,7 +253,7 @@ export function createBrockAgent(o) {
   function computeUltLobVelocity(start, target) {
     const dx = target.x - start.x, dz = target.z - start.z;
     const hDist = Math.hypot(dx, dz);
-    const flightTime = THREE.MathUtils.clamp(0.58 + hDist * 0.018, 0.58, 1.15);
+    const flightTime = THREE.MathUtils.clamp(0.78 + hDist * 0.020, 0.78, 1.28);
     const vx = dx / flightTime;
     const vz = dz / flightTime;
     const vy = (target.y - start.y + 0.5 * ULT_GRAVITY * flightTime * flightTime) / flightTime;
@@ -258,7 +269,7 @@ export function createBrockAgent(o) {
 
     ray.set(camPos, camDir);
     ray.far = BROCK_ULT_RANGE + 6;
-    const hits = ray.intersectObjects(o.solids || [], false);
+    const hits = ray.intersectObjects(getSolidRaycastTargets(), false);
     let pt = null;
     if (hits.length > 0 && hits[0].distance >= 1.2) {
       const h = hits[0];
@@ -484,10 +495,10 @@ export function createBrockAgent(o) {
         }
       }
       for (const gen of o.generators || []) {
-        if (!gen || gen.health <= 0) continue;
+        if (!gen || gen.health <= 0 || gen.enemy !== (team === 'blue')) continue;
         const gp = gen.g?.position;
         if (!gp) continue;
-        if (Math.hypot(gp.x - pos.x, gp.z - pos.z) <= radius + 0.85 && Math.abs((gp.y + 0.8) - pos.y) <= radius + 1.2) {
+        if (Math.hypot(gp.x - pos.x, gp.z - pos.z) <= radius + 0.95 && Math.abs((gp.y + 0.65) - pos.y) <= radius + 1.65) {
           o.damageGen?.(gen, dmg);
           hitAny = true;
         }
@@ -899,7 +910,9 @@ export function createBrockAgent(o) {
           const off = br.offsets[br.index++];
           const tx = br.target.x + off.dx;
           const tz = br.target.z + off.dz;
-          const ty = sampleGroundY(tx, tz, br.target.y + 4);
+          // Keep landing height near the aimed ring height so one rocket offset doesn't snap onto a tall overhead roof!
+          const sampledY = sampleGroundY(tx, tz, br.target.y);
+          const ty = Math.abs(sampledY - br.target.y) <= 3.2 ? sampledY : br.target.y;
           const land = new THREE.Vector3(tx, ty + 0.08, tz);
           const start = br.originFn(shotIdx);
           const { v, flightTime } = computeUltLobVelocity(start, land);
@@ -912,10 +925,11 @@ export function createBrockAgent(o) {
             p: start,
             v,
             land,
+            flightTime,
             team: br.team,
             ownerIsLocal: br.ownerIsLocal,
             age: 0,
-            maxAge: flightTime + 0.25,
+            maxAge: flightTime + 0.15,
           });
           o.sound?.('missileLaunch', start, 0.54);
           if (br.ownerIsLocal) o.onUltRocketFired?.(start, shotIdx);
@@ -924,7 +938,7 @@ export function createBrockAgent(o) {
       if (br.ringMesh) {
         br.ringMesh.material.opacity = 0.45 + 0.28 * Math.sin(br.elapsed * 10);
       }
-      if (br.elapsed >= br.dur + 0.6 || (casterDead && br.index >= 0 && br.elapsed > 0.2 && ultRockets.length === 0)) {
+      if (br.elapsed >= br.dur + 1.5 || (casterDead && br.index >= 0 && br.elapsed > 0.2 && ultRockets.length === 0)) {
         if (br.ringMesh) {
           o.scene.remove(br.ringMesh);
           br.ringMesh.geometry.dispose();
@@ -948,15 +962,18 @@ export function createBrockAgent(o) {
       let hitPos = null;
       const segVec = ur.p.clone().sub(prevP);
       const segLen = segVec.length();
-      if (segLen > 1e-4 && ur.age > 0.18) {
+      // Only test real solid impacts when DESCENDING close to the target spot (never hit invisible barriers, ceilings, or walls on the way up!).
+      const ft = ur.flightTime || 0.8;
+      if (segLen > 1e-4 && ur.v.y < 0 && ur.age >= ft * 0.72) {
         ray.set(prevP, segVec.divideScalar(segLen));
         ray.far = segLen + 0.1;
-        const wh = ray.intersectObjects(o.solids || [], false)[0];
+        const wh = ray.intersectObjects(getSolidRaycastTargets(), false)[0];
         ray.far = Infinity;
-        if (wh) hitPos = wh.point.clone();
+        if (wh && Math.hypot(wh.point.x - ur.land.x, wh.point.z - ur.land.z) <= 2.2) hitPos = wh.point.clone();
       }
-      if (!hitPos && (ur.p.y <= ur.land.y || ur.age >= ur.maxAge)) {
-        hitPos = new THREE.Vector3(ur.p.x, Math.max(ur.land.y, 0.08), ur.p.z);
+      // Check ground landing ONLY while descending (so shooting upward onto a roof/tower NEVER explodes on frame 1!).
+      if (!hitPos && ((ur.v.y <= 0 && ur.p.y <= ur.land.y && ur.age >= ft * 0.5) || ur.age >= ur.maxAge)) {
+        hitPos = ur.land.clone();
       }
       if (hitPos) {
         o.scene.remove(ur.mesh);

@@ -798,6 +798,9 @@ export function createTesakAgent(o) {
       }
     }
     o.damageSdBoxesInRadius?.(origin, TESAK_ULT_RADIUS, TESAK_ULT_DMG);
+    // Destroy grass (bushes) and breakable blocks inside the full 8 m landing radius like Dinoded's dynamite!
+    o.onDestroyWalls?.(origin, TESAK_ULT_RADIUS, true);
+    o.damageBushesInRadius?.(origin, TESAK_ULT_RADIUS, 9999, true);
 
     if (o.isMp?.()) {
       o.send?.({ t: 'tesakUltSlam', p: landPos.toArray() });

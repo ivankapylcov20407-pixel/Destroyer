@@ -501,6 +501,58 @@ function buildSkyeHero() {
   return g;
 }
 
+export function buildDinodedHelmetMesh() {
+  const g = new THREE.Group();
+  const helmet = toon(0xffd41f),
+    helmetRim = toon(0xe6b400),
+    lampGlow = toon(0xffffff, 1.35, 0xfff8d6),
+    lampRim = toon(0xc2cad6);
+  // Coordinates relative to helmet base [0, 1.37, 0.01] inside hm.inner
+  part(g, new THREE.SphereGeometry(0.365, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), helmet, [0, 0, 0], null, [1.02, 0.96, 1.04], 0.02);
+  part(g, new THREE.CylinderGeometry(0.41, 0.44, 0.055, 20), helmetRim, [0, 0.015, 0.02], [0.06, 0, 0], [1.02, 1.0, 1.08], 0.014);
+  part(g, new THREE.BoxGeometry(0.12, 0.10, 0.42), helmetRim, [0, 0.29, -0.01], null, null, 0.01);
+  part(g, new THREE.CylinderGeometry(0.155, 0.165, 0.075, 18), lampRim, [0, 0.17, 0.32], [Math.PI / 2 - 0.12, 0, 0], null, 0.012);
+  part(g, new THREE.CylinderGeometry(0.128, 0.128, 0.04, 18), lampGlow, [0, 0.175, 0.355], [Math.PI / 2 - 0.12, 0, 0], null, 0);
+  return g;
+}
+
+function buildDinodedMessyHair() {
+  const g = new THREE.Group();
+  const hairMain = toon(0xf4f7fb);
+  const hairShade = toon(0xd4dde8);
+  // Shaggy base dome covering scalp cleanly when helmet is off
+  part(g, new THREE.SphereGeometry(0.325, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMain, [0, 0.02, -0.01], null, [1.03, 0.94, 1.04], 0.016);
+  // Wild messy white tufts sticking out in all directions!
+  const tufts = [
+    // Top chaotic spikes
+    [0.0, 0.34, 0.02, 0.08, 0.0, -0.18, 0.11, 0.29, hairMain],
+    [-0.14, 0.31, -0.02, -0.12, 0.0, 0.58, 0.10, 0.28, hairMain],
+    [0.15, 0.31, 0.03, 0.14, 0.0, -0.62, 0.10, 0.28, hairMain],
+    [-0.06, 0.33, 0.16, 0.52, 0.0, 0.22, 0.085, 0.24, hairShade],
+    [0.09, 0.32, -0.16, -0.62, 0.0, -0.25, 0.095, 0.26, hairShade],
+    // Side frizzy bursts (Einstein-style wild tufts!)
+    [-0.31, 0.13, 0.04, 0.12, 0.0, 1.28, 0.115, 0.30, hairMain],
+    [-0.33, 0.02, -0.06, -0.25, 0.0, 1.56, 0.105, 0.28, hairShade],
+    [-0.27, 0.22, -0.12, -0.45, 0.0, 1.02, 0.095, 0.27, hairMain],
+    [0.31, 0.13, 0.04, 0.10, 0.0, -1.25, 0.115, 0.30, hairMain],
+    [0.33, 0.02, -0.05, -0.22, 0.0, -1.58, 0.105, 0.28, hairShade],
+    [0.27, 0.22, -0.12, -0.42, 0.0, -1.04, 0.095, 0.27, hairMain],
+    // Back messy tufts
+    [0.0, 0.16, -0.31, -1.18, 0.0, 0.06, 0.12, 0.29, hairMain],
+    [-0.17, 0.10, -0.28, -1.32, 0.0, 0.45, 0.10, 0.26, hairShade],
+    [0.17, 0.10, -0.28, -1.30, 0.0, -0.48, 0.10, 0.26, hairShade],
+    [0.04, 0.02, -0.31, -1.52, 0.0, -0.18, 0.095, 0.25, hairMain],
+    // Forehead wispy tufts sticking out crazily
+    [-0.12, 0.23, 0.26, 0.92, 0.0, 0.35, 0.07, 0.19, hairMain],
+    [0.13, 0.24, 0.25, 0.88, 0.0, -0.38, 0.07, 0.20, hairMain],
+    [0.01, 0.26, 0.28, 1.05, 0.0, 0.08, 0.065, 0.18, hairShade],
+  ];
+  for (const [x, y, z, rx, ry, rz, r, h, m] of tufts) {
+    part(g, new THREE.ConeGeometry(r, h, 7), m, [x, y, z], [rx, ry, rz], null, 0.012);
+  }
+  return g;
+}
+
 function buildDinodedHero() {
   const g = new THREE.Group();
   const shirt = toon(0xd92632),
@@ -572,13 +624,17 @@ function buildDinodedHero() {
     part(hm.inner, new THREE.ConeGeometry(0.15, 0.28, 5), beard, [s * 0.24, 1.12, 0.15], [Math.PI + 0.12, 0, s * 0.42], null, 0.012);
     part(hm.inner, new THREE.BoxGeometry(0.09, 0.16, 0.14), beardShade, [s * 0.29, 1.26, 0.08], null, null, 0.01);
   }
-  // Yellow miner hard hat + wide brim + big round glowing headlamp!
-  part(hm.inner, new THREE.SphereGeometry(0.365, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), helmet, [0, 1.37, 0.01], null, [1.02, 0.96, 1.04], 0.02);
-  part(hm.inner, new THREE.CylinderGeometry(0.41, 0.44, 0.055, 20), helmetRim, [0, 1.385, 0.03], [0.06, 0, 0], [1.02, 1.0, 1.08], 0.014);
-  part(hm.inner, new THREE.BoxGeometry(0.12, 0.10, 0.42), helmetRim, [0, 1.66, 0.0], null, null, 0.01);
-  part(hm.inner, new THREE.CylinderGeometry(0.155, 0.165, 0.075, 18), lampRim, [0, 1.54, 0.33], [Math.PI / 2 - 0.12, 0, 0], null, 0.012);
-  part(hm.inner, new THREE.CylinderGeometry(0.128, 0.128, 0.04, 18), lampGlow, [0, 1.545, 0.365], [Math.PI / 2 - 0.12, 0, 0], null, 0);
+  // Yellow miner hard hat (removable during E ability!) + hidden messy white hair revealed for 1.0 s!
+  const dinoHelmet = buildDinodedHelmetMesh();
+  dinoHelmet.position.set(0, 1.37, 0.01);
+  hm.inner.add(dinoHelmet);
+  const dinoMessyHair = buildDinodedMessyHair();
+  dinoMessyHair.position.set(0, 1.36, 0.01);
+  dinoMessyHair.visible = false;
+  hm.inner.add(dinoMessyHair);
   hm.finalize();
+  g.userData.dinoHelmet = dinoHelmet;
+  g.userData.dinoMessyHair = dinoMessyHair;
 
   // Symmetrical twin red dynamite sticks held upright in BOTH brown leather-gloved hands!
   for (const s of [-1, 1]) {

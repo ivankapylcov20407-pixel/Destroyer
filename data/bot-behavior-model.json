@@ -1,23 +1,23 @@
 {
   "version": 1,
-  "sessionsTrained": 387,
-  "totalSamples": 2830712,
-  "jumpsObserved": 28036,
-  "killsObserved": 3579,
-  "knifeSwapsObserved": 721,
-  "jumpCombatRate": 0.7270106479013214,
-  "jumpMoveRate": 0.539895696539002,
-  "strafeSwitchHz": 0.85,
-  "crouchCombatRate": 0.04,
-  "knifeAfterKillRate": 0.5715544288549097,
-  "knifeRotateRate": 0.3307327649610139,
+  "sessionsTrained": 395,
+  "totalSamples": 3038361,
+  "jumpsObserved": 29316,
+  "killsObserved": 3761,
+  "knifeSwapsObserved": 866,
+  "jumpCombatRate": 0.7020806589793789,
+  "jumpMoveRate": 0.583971158614615,
+  "strafeSwitchHz": 0.8833802217012089,
+  "crouchCombatRate": 0.17662644206088682,
+  "knifeAfterKillRate": 0.6290477354602552,
+  "knifeRotateRate": 0.10080317648406206,
   "laneWeights": [
-    0.4564390233523661,
-    0.3971039773455218,
-    0.14645699930211203
+    0.4920793608640366,
+    0.5041774501939738,
+    0.0037431889419897277
   ],
-  "bushAmbushRate": 0.18174619509777973,
-  "avgFightDist": 11.985501279889736,
-  "retreatHpFrac": 0.35480048575266726,
-  "aggression": 0.6555488604718259
+  "bushAmbushRate": 0.06057068153870671,
+  "avgFightDist": 13.111014532258666,
+  "retreatHpFrac": 0.4029036107792044,
+  "aggression": 0.7144516438385681
 }

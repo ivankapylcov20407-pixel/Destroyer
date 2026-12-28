@@ -1746,6 +1746,9 @@ export function createShowdownMode(o) {
   // Destructible Showdown wall/cover instances (instant 0.001 ms destruction + 2x2 sub-block splitting!)
   const sdSubWallGroup = new THREE.Group();
   root.add(sdSubWallGroup);
+  const sdSubSharedGeo = new THREE.BoxGeometry(1, 1, 1);
+  sdSubSharedGeo.computeBoundingBox();
+  sdSubSharedGeo.computeBoundingSphere();
   const sdDestructTiles = [];  // { kind, idx, x, z, hw, hd, y0, y1, origMat, capMat, plinthMat, collider, proxy, broken }
   const sdSubBlocks = [];      // { x, z, hw, hd, y0, y1, mesh, capMesh, collider, proxy }
   let sdWallInst = null, sdCapInst = null, sdPlinthInst = null;
@@ -3109,8 +3112,8 @@ export function createShowdownMode(o) {
     let dirtyWall = false, dirtyCrate = false, dirtyBarrel = false, dirtyCactus = false;
     for (let i = sdSubBlocks.length - 1; i >= 0; i--) {
       const sb = sdSubBlocks[i];
-      if (sb.mesh) { sdSubWallGroup.remove(sb.mesh); sb.mesh.geometry?.dispose?.(); }
-      if (sb.capMesh) { sdSubWallGroup.remove(sb.capMesh); sb.capMesh.geometry?.dispose?.(); }
+      if (sb.mesh) sdSubWallGroup.remove(sb.mesh);
+      if (sb.capMesh) sdSubWallGroup.remove(sb.capMesh);
       const sIdx = arenaSolids.indexOf(sb.proxy);
       if (sIdx >= 0) arenaSolids.splice(sIdx, 1);
       const cIdx = arenaColliders.indexOf(sb.collider);
@@ -3171,22 +3174,27 @@ export function createShowdownMode(o) {
 
     const isMort = SD_MAPS[activeMapId]?.theme === 'mortuary';
     const subColHex = isMort ? 0x7278a8 : 0xb87648;
+    let shatterBurstCount = 0;
+    const MAX_SHATTER_BURSTS = 3;
 
     // 1. Destroy already-split sub-blocks inside blast radius
     for (let i = sdSubBlocks.length - 1; i >= 0; i--) {
       const sb = sdSubBlocks[i];
       if (!circleOverlapsAABB(cx, cz, radius, sb.x, sb.z, sb.hw, sb.hd)) continue;
-      if (sb.mesh) { sdSubWallGroup.remove(sb.mesh); sb.mesh.geometry?.dispose?.(); }
-      if (sb.capMesh) { sdSubWallGroup.remove(sb.capMesh); sb.capMesh.geometry?.dispose?.(); }
+      if (sb.mesh) sdSubWallGroup.remove(sb.mesh);
+      if (sb.capMesh) sdSubWallGroup.remove(sb.capMesh);
       const sIdx = arenaSolids.indexOf(sb.proxy);
       if (sIdx >= 0) arenaSolids.splice(sIdx, 1);
       const cIdx = arenaColliders.indexOf(sb.collider);
       if (cIdx >= 0) arenaColliders.splice(cIdx, 1);
       sdSubBlocks.splice(i, 1);
       destroyed++;
-      const sp = new THREE.Vector3(sb.x, sb.y1 * 0.5, sb.z);
-      o.fx?.shatterWall?.(sp, [sb.hw * 2, sb.y1 - sb.y0, sb.hd * 2], subColHex, 12);
-      o.fx?.sparks?.(sp, null, 'wall', 7, 4.8);
+      if (shatterBurstCount < MAX_SHATTER_BURSTS) {
+        shatterBurstCount++;
+        const sp = new THREE.Vector3(sb.x, sb.y1 * 0.5, sb.z);
+        o.fx?.shatterWall?.(sp, [sb.hw * 2, sb.y1 - sb.y0, sb.hd * 2], subColHex, 6, true);
+        o.fx?.sparks?.(sp, null, 'wall', 4, 4.6);
+      }
     }
 
     // 2. Subdivide intact tiles overlapping blast radius into 4 quadrants (2x2); erase quadrants inside radius!
@@ -3218,10 +3226,13 @@ export function createShowdownMode(o) {
       // Small round obstacles (cacti/barrels/stumps) vanish cleanly; boxy walls & crates subdivide into 2x2 sub-blocks!
       if (t.kind === 'K' || t.kind === 'R') {
         destroyed++;
-        const tp = new THREE.Vector3(t.x, t.y1 * 0.5, t.z);
-        const smallCol = t.kind === 'K' ? (isMort ? 0x38bdf8 : 0x2ea043) : (isMort ? 0xa33258 : 0x8f5b34);
-        o.fx?.shatterWall?.(tp, [t.hw * 2, t.y1 - t.y0, t.hd * 2], smallCol, 14);
-        o.fx?.sparks?.(tp, null, 'wall', 10, 5.2);
+        if (shatterBurstCount < MAX_SHATTER_BURSTS) {
+          shatterBurstCount++;
+          const tp = new THREE.Vector3(t.x, t.y1 * 0.5, t.z);
+          const smallCol = t.kind === 'K' ? (isMort ? 0x38bdf8 : 0x2ea043) : (isMort ? 0xa33258 : 0x8f5b34);
+          o.fx?.shatterWall?.(tp, [t.hw * 2, t.y1 - t.y0, t.hd * 2], smallCol, 6, true);
+          o.fx?.sparks?.(tp, null, 'wall', 4, 4.6);
+        }
         continue;
       }
 
@@ -3233,16 +3244,18 @@ export function createShowdownMode(o) {
       for (const sb of subs) {
         if (circleOverlapsAABB(cx, cz, radius, sb.x, sb.z, sb.hw, sb.hd)) {
           destroyed++;
-          const sp = new THREE.Vector3(sb.x, h * 0.5, sb.z);
-          o.fx?.shatterWall?.(sp, [sb.hw * 2, h, sb.hd * 2], colHex, 15);
-          o.fx?.sparks?.(sp, null, 'wall', 7, 5.0);
+          if (shatterBurstCount < MAX_SHATTER_BURSTS) {
+            shatterBurstCount++;
+            const sp = new THREE.Vector3(sb.x, h * 0.5, sb.z);
+            o.fx?.shatterWall?.(sp, [sb.hw * 2, h, sb.hd * 2], colHex, 6, true);
+            o.fx?.sparks?.(sp, null, 'wall', 4, 4.6);
+          }
         } else {
-          const subGeo = new THREE.BoxGeometry(sb.hw * 2, h, sb.hd * 2);
-          subGeo.computeBoundingBox();
-          subGeo.computeBoundingSphere();
-          const mesh = new THREE.Mesh(subGeo, mat);
+          // Shared unit BoxGeometry scaled per sub-block (zero GPU allocation/dispose freeze!) + castShadow=false!
+          const mesh = new THREE.Mesh(sdSubSharedGeo, mat);
           mesh.position.set(sb.x, h * 0.5, sb.z);
-          mesh.castShadow = true;
+          mesh.scale.set(sb.hw * 2, h, sb.hd * 2);
+          mesh.castShadow = false;
           mesh.receiveShadow = true;
           mesh.raycast = () => {};
           mesh.matrixAutoUpdate = false;
@@ -3251,16 +3264,18 @@ export function createShowdownMode(o) {
 
           let capMesh = null;
           if (t.kind === 'W' && sdWallCapMatRef) {
-            capMesh = new THREE.Mesh(new THREE.BoxGeometry(sb.hw * 2 + 0.08, 0.22, sb.hd * 2 + 0.08), sdWallCapMatRef);
+            capMesh = new THREE.Mesh(sdSubSharedGeo, sdWallCapMatRef);
             capMesh.position.set(sb.x, h + 0.08, sb.z);
+            capMesh.scale.set(sb.hw * 2 + 0.08, 0.22, sb.hd * 2 + 0.08);
             capMesh.raycast = () => {};
             capMesh.matrixAutoUpdate = false;
             capMesh.updateMatrix();
             sdSubWallGroup.add(capMesh);
           }
 
-          const proxy = new THREE.Mesh(subGeo, sdProxyMatRef);
+          const proxy = new THREE.Mesh(sdSubSharedGeo, sdProxyMatRef);
           proxy.position.set(sb.x, h * 0.5, sb.z);
+          proxy.scale.set(sb.hw * 2, h, sb.hd * 2);
           proxy.visible = false;
           proxy.matrixAutoUpdate = false;
           proxy.updateMatrix();

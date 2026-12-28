@@ -111,15 +111,16 @@ export function createWallDestroyer(scene, fx) {
       if (!c || c.isWater || c.water || c.isSdBox || c.oneWayBarrier || c.indestructible) continue;
       const y0 = c.y0 ?? 0;
       const y1 = c.y1 ?? 2.8;
-      // Skip floor plates, underground/tunnel parts, elevated roofs/catwalks, and massive outer arena perimeter borders!
-      if (y1 <= 0.25 || y0 < -0.1 || y0 >= 2.2) continue;
+      // Skip floor plates, underground/tunnel parts, massive outer arena perimeter borders, and non-tower elevated roofs/catwalks!
+      if (y1 <= 0.25 || y0 < -0.1) continue;
+      if (y0 >= 2.2 && !c.isTowerBlock) continue;
       if (gameMode !== 'classic') {
         // Protect outer perimeter walls touching arena edge
         if (c.hw > 14 || c.hd > 14) continue;
         if (Math.abs(c.x) + c.hw >= halfW - 0.15 && c.hd > 8) continue;
         if (Math.abs(c.z) + c.hd >= halfL - 0.15 && c.hw > 8) continue;
       } else {
-        // Classic mode: protect outer perimeter fences, bases, bridge/tunnel parapets & tower columns
+        // Classic mode: protect outer perimeter fences, bases & bridge/tunnel parapets
         if (c.hw > 14 || c.hd > 14) continue;
         if (Math.abs(c.z) >= 34.5) continue;
       }
@@ -131,34 +132,63 @@ export function createWallDestroyer(scene, fx) {
 
     let destroyedSubCount = 0;
     let shatterBurstCount = 0;
+    const MAX_SHATTER_BURSTS = 3;
+
+    // Precompute candidate solids ONCE within the blast bounding box (avoids O(hitCols * solids) freeze on big barrels!)
+    let maxColHalf = 2.0;
+    for (let i = 0; i < hitCols.length; i++) {
+      const ch = hitCols[i];
+      if (ch.hw > maxColHalf) maxColHalf = ch.hw;
+      if (ch.hd > maxColHalf) maxColHalf = ch.hd;
+    }
+    const prePad = radius + maxColHalf + 3.0;
+    const solidCandidates = [];
+    for (let i = solids.length - 1; i >= 0; i--) {
+      const m = solids[i];
+      if (!m || !m.geometry || m.userData?.sdBox || m.userData?.oneWayBarrier) continue;
+      if (Math.abs(m.position.x - cx) > prePad && !m.parent) continue;
+      if (m.matrixAutoUpdate !== false) m.updateWorldMatrix(true, false);
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      _box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+      _box.getCenter(_center);
+      if (Math.abs(_center.x - cx) > prePad || Math.abs(_center.z - cz) > prePad) continue;
+      _box.getSize(_size);
+      if (_size.y <= 0.25 || _size.x > 24 || _size.z > 24) continue;
+      solidCandidates.push({
+        m,
+        cx: _center.x,
+        cy: _center.y,
+        cz: _center.z,
+        sx: _size.x,
+        sy: _size.y,
+        sz: _size.z,
+        minY: _box.min.y,
+      });
+    }
 
     for (const c of hitCols) {
       const y0 = c.y0 ?? 0;
       const y1 = c.y1 ?? 2.75;
       const h = Math.max(0.5, y1 - y0);
 
-      // Locate matching solid mesh(es) in `solids`
+      // Locate matching solid mesh(es) from pre-filtered candidates
       const matchedSolids = [];
-      for (let i = solids.length - 1; i >= 0; i--) {
-        const m = solids[i];
-        if (!m || !m.geometry || m.userData?.sdBox || m.userData?.oneWayBarrier) continue;
-        if (m.matrixAutoUpdate !== false) m.updateWorldMatrix(true, false);
-        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-        _box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
-        _box.getCenter(_center);
-        _box.getSize(_size);
-        // Skip floor planes or huge perimeter walls
-        if (_size.y <= 0.25 || _size.x > 24 || _size.z > 24) continue;
-        if (gameMode === 'classic' && (_box.min.y < -0.15 || _box.min.y >= 2.2)) continue;
+      for (let ci = solidCandidates.length - 1; ci >= 0; ci--) {
+        const sc = solidCandidates[ci];
+        if (gameMode === 'classic' && (sc.minY < -0.15 || (sc.minY >= 2.2 && !c.isTowerBlock))) continue;
         if (
-          Math.abs(_center.x - c.x) <= Math.max(0.55, c.hw * 0.55) &&
-          Math.abs(_center.z - c.z) <= Math.max(0.55, c.hd * 0.55) &&
-          _size.x <= c.hw * 2 + 1.2 &&
-          _size.z <= c.hd * 2 + 1.2
+          Math.abs(sc.cx - c.x) <= Math.max(0.55, c.hw * (c.isTowerBlock ? 0.98 : 0.55)) &&
+          Math.abs(sc.cz - c.z) <= Math.max(0.55, c.hd * (c.isTowerBlock ? 0.98 : 0.55)) &&
+          (!c.isTowerBlock || Math.abs(sc.cy - (y0 + h * 0.5)) <= Math.max(1.0, h * 0.65)) &&
+          sc.sx <= c.hw * 2 + 1.2 &&
+          sc.sz <= c.hd * 2 + 1.2
         ) {
+          const m = sc.m;
           matchedSolids.push(m);
           removedSolids.push(m);
-          solids.splice(i, 1);
+          const sIdx = solids.indexOf(m);
+          if (sIdx >= 0) solids.splice(sIdx, 1);
+          solidCandidates.splice(ci, 1);
           if (gameMode === 'classic' && m.userData?.staticBox) unbatchClassicMesh(m);
           hideVisualMesh(m);
         }
@@ -218,11 +248,11 @@ export function createWallDestroyer(scene, fx) {
       const wallColHex = subMat?.color?.getHex?.() ?? 0xb87648;
       if (alreadySmall) {
         destroyedSubCount++;
-        if (shatterBurstCount < 4) {
+        if (shatterBurstCount < MAX_SHATTER_BURSTS) {
           shatterBurstCount++;
           const wp = new THREE.Vector3(c.x, y0 + h * 0.5, c.z);
-          fx?.shatterWall?.(wp, [c.hw * 2, h, c.hd * 2], wallColHex);
-          fx?.sparks?.(wp, null, 'wall', 5, 4.8);
+          fx?.shatterWall?.(wp, [c.hw * 2, h, c.hd * 2], wallColHex, 6, true);
+          fx?.sparks?.(wp, null, 'wall', 4, 4.6);
         }
         continue;
       }
@@ -234,11 +264,11 @@ export function createWallDestroyer(scene, fx) {
         if (circleOverlapsAABB(cx, cz, radius, sb.x, sb.z, sb.hw, sb.hd)) {
           // Inside blast radius -> this sub-block shatters & ceases to exist!
           destroyedSubCount++;
-          if (shatterBurstCount < 4) {
+          if (shatterBurstCount < MAX_SHATTER_BURSTS) {
             shatterBurstCount++;
             const wp = new THREE.Vector3(sb.x, y0 + h * 0.5, sb.z);
-            fx?.shatterWall?.(wp, [sb.hw * 2, h, sb.hd * 2], wallColHex);
-            fx?.sparks?.(wp, null, 'wall', 5, 4.6);
+            fx?.shatterWall?.(wp, [sb.hw * 2, h, sb.hd * 2], wallColHex, 6, true);
+            fx?.sparks?.(wp, null, 'wall', 4, 4.6);
           }
         } else {
           // Outside blast radius -> survives as a lightweight shared-geometry sub-block (no dynamic shadow pass overhead!)
@@ -260,6 +290,7 @@ export function createWallDestroyer(scene, fx) {
             hw: sb.hw, hd: sb.hd,
             y0, y1,
             isSubBlock: true,
+            ...(c.isTowerBlock ? { isTowerBlock: true } : {}),
           };
           colliders.push(subCol);
           spawnedSubColliders.push(subCol);
