@@ -1112,6 +1112,7 @@ export function createBrockAgent(o) {
     receiveUlt,
     update,
     reset,
+    getFireZones: () => puddles.map((pd) => ({ x: pd.x, z: pd.z, r: pd.radius, team: pd.team })),
     getState: () => ({
       megaArmed,
       ultPrepared,

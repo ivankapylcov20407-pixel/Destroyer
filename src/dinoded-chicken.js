@@ -12,7 +12,7 @@ import { buildDinodedHelmetMesh } from './agent-heroes.js';
 
 export const DINODED_CHICKEN_COST = 7;
 export const DINODED_CHICKEN_HP = 100;
-export const DINODED_CHICKEN_DMG = 150;              // Matches skeleton-kamikaze (DYNAMITE_DAMAGE = 150)
+export const DINODED_CHICKEN_DMG = 180;              // +30 dmg over skeleton-kamikaze (150 + 30 = 180)
 export const DINODED_CHICKEN_SPEED = 5.4 * 1.2;      // 6.48 m/s (+20% faster than skeleton-kamikaze 5.4 m/s)
 export const DINODED_CHICKEN_BLAST_R = 2.5;          // 2.5 m explosion radius (on death or contact!)
 export const DINODED_CHICKEN_DETONATE_RANGE = 2.0;   // Matches skeleton-kamikaze contact trigger distance
@@ -326,7 +326,7 @@ export function createDinodedChicken(o) {
     const team = o.myTeam?.() || 'blue';
     spawnChicken({ id, x, z, team, ownerIsLocal: true });
     o.sound?.('jump', null, 0.9);
-    o.notify?.('ДИНОДЕД · ЦЫПЛЁНОК-КАМИКАДЗЕ (100 HP · 150 УР. · R=2.5 М)!');
+    o.notify?.('ДИНОДЕД · ЦЫПЛЁНОК-КАМИКАДЗЕ (100 HP · 180 УР. · R=2.5 М)!');
     if (o.isMp?.()) {
       o.send?.({ t: 'dinoChicken', id, p: [Number(x.toFixed(2)), Number(z.toFixed(2))] });
     }

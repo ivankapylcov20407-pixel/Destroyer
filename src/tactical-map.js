@@ -242,8 +242,9 @@ export function createTacticalMap(canvas, wrapper) {
       }
     } else if (mode === 'showdown' && gemMap) {
       // Dedicated Showdown ("Столкновение") Battle Royale circular minimap — offscreen-cached terrain for 60+ FPS!
+      const isArcade = gemMap.theme === 'arcade' || gemMap.mapId === 'map3';
       const isMort = gemMap.theme === 'mortuary' || gemMap.mapId === 'map2';
-      ctx.fillStyle = isMort ? '#211830' : '#3b2012'; ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = isArcade ? '#1d1b4a' : isMort ? '#211830' : '#3b2012'; ctx.fillRect(0, 0, size, size);
       const hw = gemMap.halfW || 81.9, hl = gemMap.halfL || 81.9;
       const cacheKey = `${gemMap.mapId || 'map1'}:${hw}:${hl}:${gemMap.bushVersion ?? (gemMap.bushes?.length || 0)}:${gemMap.walls?.length || 0}`;
       if (typeof document !== 'undefined') {
@@ -259,17 +260,17 @@ export function createTacticalMap(canvas, wrapper) {
             const sx = (x) => ((x + hw) / (hw * 2)) * CW;
             const sy = (z) => ((hl - z) / (hl * 2)) * CH;
             const sw = CW / (hw * 2), shSc = CH / (hl * 2);
-            sctx.fillStyle = isMort ? '#483558' : '#e09d6b';
+            sctx.fillStyle = isArcade ? '#3e3d84' : isMort ? '#483558' : '#e09d6b';
             sctx.fillRect(0, 0, CW, CH);
-            sctx.fillStyle = isMort ? 'rgba(26, 184, 235, 0.82)' : 'rgba(235, 168, 28, 0.78)';
+            sctx.fillStyle = isArcade ? 'rgba(34, 197, 94, 0.85)' : isMort ? 'rgba(26, 184, 235, 0.82)' : 'rgba(235, 168, 28, 0.78)';
             for (const b of gemMap.bushes || []) {
               sctx.fillRect(sx(b.x0), sy(b.z1), (b.x1 - b.x0) * sw, (b.z1 - b.z0) * shSc);
             }
-            sctx.fillStyle = isMort ? '#10b464' : '#1ea8f5';
+            sctx.fillStyle = isArcade ? '#29b6f6' : isMort ? '#10b464' : '#1ea8f5';
             for (const w of gemMap.water || []) {
               sctx.fillRect(sx(w.x - w.hw), sy(w.z + w.hd), w.hw * 2 * sw, w.hd * 2 * shSc);
             }
-            sctx.fillStyle = isMort ? '#7076a8' : '#a8512f';
+            sctx.fillStyle = isArcade ? '#ff6ec7' : isMort ? '#7076a8' : '#a8512f';
             for (const ob of gemMap.walls || []) {
               if (!Number.isFinite(ob.x) || !Number.isFinite(ob.z)) continue;
               const w = (ob.hw ?? 0) * 2, d = (ob.hd ?? 0) * 2;

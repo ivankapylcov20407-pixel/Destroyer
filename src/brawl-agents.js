@@ -1098,6 +1098,7 @@ export function createBrawlAgents(o) {
     castBibiUltFrom,
     update,
     reset,
+    getFireZones: () => pools.map((pl) => ({ x: pl.center.x, z: pl.center.z, r: pl.poolRadius, team: pl.team })),
     inspect: () => ({ bubbles: bubbles.length, molotovs: molotovs.length, pools: pools.length, slowBottles: slowBottles.length, slowPools: slowPools.length, pulls: pulls.length }),
   };
 }

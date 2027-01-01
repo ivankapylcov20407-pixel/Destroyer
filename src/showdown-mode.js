@@ -720,9 +720,216 @@ function buildThousandLakesGrid() {
 
 export const SD_MAP2_GRID = buildThousandLakesGrid();
 
+// 63x63 Showdown Map 3 — «Роковое кольцо» (Feast Ring, Arcade Indigo + Magenta + Emerald Theme!):
+// Based on the uploaded reference:
+// - Iconic central circular green bush ring with 8 Power Cube Boxes in the middle & 8 perimeter magenta wall pairs
+// - Left chunky 3x3 magenta blocks + upper-left turquoise pond; twin upper horizontal brackets + crystals;
+//   right L-covers + lower-right turquoise pond; lower X-arena + 4 bottom L-covers + scattered pink cones
+// - Top lake REMOVED and huge outer-edge bush carpets REMOVED per user request
+// - Expanded to full 63x63 with dense staggered cover blocks and modest 2-4 tile bush pockets along all 4 sides
+//   so there are ZERO long open sniper corridors!
+function buildFeastRingGrid() {
+  const N = SD_SIZE; // 63
+  const PAD = SD_OUTER_PAD; // 9
+  const grid = Array.from({ length: N }, () => Array(N).fill('.'));
+  const put = (c, r, ch) => {
+    if (r >= 0 && r < N && c >= 0 && c < N) grid[r][c] = ch;
+  };
+  const rect = (c0, r0, c1, r1, ch) => {
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) put(c, r, ch);
+    }
+  };
+  const inPut = (c, r, ch) => put(c + PAD, r + PAD, ch);
+  const inRect = (c0, r0, c1, r1, ch) => {
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) inPut(c, r, ch);
+    }
+  };
+
+  // PART A: CENTRAL CIRCULAR BUSH RING + 8 INNER POWER BOXES (exact reference!)
+  for (let r = 14; r <= 30; r++) {
+    for (let c = 14; c <= 30; c++) {
+      const d = Math.hypot(c - 22, r - 22);
+      if (d <= 6.85) inPut(c, r, 'B');
+    }
+  }
+  inRect(20, 20, 24, 24, '.');
+  for (const [wc, wr] of [[20, 20], [24, 20], [20, 24], [24, 24]]) inPut(wc, wr, 'W');
+  for (const [pc, pr] of [
+    [21, 20], [23, 20], [21, 24], [23, 24],
+    [20, 21], [20, 23], [24, 21], [24, 23],
+  ]) inPut(pc, pr, 'P');
+
+  // 8 outer magenta wall studs ringing the central bush circle (N, S, W, E, NW, NE, SW, SE)
+  for (const [wc, wr] of [
+    [21, 15], [22, 15], [23, 15], [22, 14],
+    [21, 29], [22, 29], [23, 29], [22, 30],
+    [15, 21], [15, 22], [15, 23], [14, 22],
+    [29, 21], [29, 22], [29, 23], [30, 22],
+    [17, 17], [18, 17], [17, 18],
+    [26, 17], [27, 17], [27, 18],
+    [17, 26], [17, 27], [18, 27],
+    [27, 26], [26, 27], [27, 27],
+  ]) inPut(wc, wr, 'W');
+
+  // PART B: INNER 45x45 SECTORS (faithful to reference, NO top lake & NO edge giant bushes!)
+  // 1. Upper sector: twin horizontal magenta brackets + purple crystals + stepped wall + small bushes
+  inRect(15, 5, 19, 6, 'W'); inRect(17, 7, 19, 7, 'W');
+  inRect(26, 5, 31, 6, 'W'); inRect(26, 7, 28, 7, 'W');
+  for (const [kc, kr] of [[15, 9], [16, 9], [16, 10], [20, 9], [21, 9], [21, 10], [22, 10]]) inPut(kc, kr, 'K');
+  inRect(23, 7, 24, 9, 'B'); inPut(24, 7, 'P'); inPut(24, 9, 'P');
+  inRect(31, 8, 32, 11, 'W'); inRect(30, 11, 31, 13, 'W');
+  inRect(27, 9, 29, 11, 'B');
+  inRect(36, 7, 40, 8, 'B'); inRect(40, 7, 41, 10, 'W');
+  inPut(36, 10, 'P'); inPut(37, 11, 'P');
+  inRect(10, 6, 13, 7, 'B'); inRect(10, 8, 11, 9, 'B');
+  inPut(13, 9, 'P'); inPut(14, 10, 'P');
+  inRect(5, 9, 7, 10, 'B');
+
+  // Replace former top lake area (r=0..4) with staggered anti-sniper magenta blocks & compact bushes!
+  inRect(5, 1, 7, 2, 'W'); inRect(8, 2, 9, 3, 'B');
+  inRect(12, 1, 14, 2, 'W'); inRect(15, 1, 16, 2, 'B');
+  inRect(20, 1, 23, 2, 'W'); inRect(24, 2, 25, 3, 'B');
+  inRect(28, 1, 30, 2, 'W'); inRect(32, 2, 34, 3, 'W');
+  inRect(37, 1, 39, 2, 'W'); inRect(35, 1, 36, 2, 'B');
+
+  // 2. Left sector: small upper-left turquoise pond + chunky 3x3 magenta blocks + small bushes
+  inRect(8, 12, 12, 13, 'A');
+  for (const [kc, kr] of [[7, 12], [13, 12], [10, 11]]) inPut(kc, kr, 'K');
+  inRect(3, 17, 5, 19, 'W');
+  inRect(5, 22, 7, 24, 'W');
+  inRect(9, 22, 11, 24, 'W');
+  inRect(7, 26, 9, 28, 'W');
+  inRect(1, 23, 3, 25, 'W');
+  inRect(6, 15, 7, 16, 'B');
+  inRect(11, 17, 12, 18, 'W'); inRect(11, 19, 12, 19, 'B');
+  inRect(14, 14, 15, 15, 'W'); inRect(14, 13, 15, 13, 'B');
+  inRect(11, 26, 13, 27, 'B'); inPut(13, 26, 'W');
+  inPut(7, 17, 'P'); inPut(7, 19, 'P');
+
+  // 3. Right sector: L-shaped wall/bush cover + 2x2 magenta blocks + lower-right turquoise pond
+  inRect(32, 15, 33, 18, 'W'); inRect(34, 15, 38, 16, 'B');
+  inRect(37, 18, 38, 19, 'W'); inRect(35, 20, 36, 21, 'W');
+  inRect(34, 23, 35, 24, 'W');
+  inRect(32, 27, 36, 28, 'A');
+  for (const [kc, kr] of [[33, 26], [34, 26], [35, 26], [34, 29]]) inPut(kc, kr, 'K');
+  inRect(28, 25, 30, 26, 'B'); inPut(29, 25, 'W');
+  inRect(27, 14, 29, 15, 'W'); inRect(27, 16, 28, 16, 'B');
+  inPut(39, 23, 'P'); inPut(39, 25, 'P');
+  inRect(38, 24, 40, 24, 'B');
+
+  // 4. Lower sector: iconic X-shaped magenta arena + vertical wall bar + 4 bottom L-covers + pink cones (R)
+  inRect(22, 33, 24, 34, 'W'); inRect(26, 33, 28, 34, 'W');
+  inRect(22, 37, 24, 38, 'W'); inRect(26, 37, 28, 38, 'W');
+  inPut(24, 35, 'K'); inPut(25, 35, 'K'); inPut(26, 35, 'K');
+  inPut(24, 36, 'K'); inPut(25, 36, 'K'); inPut(26, 36, 'K');
+  inRect(30, 33, 30, 38, 'W');
+  inRect(17, 33, 19, 34, 'B'); inRect(18, 36, 20, 37, 'B');
+  inPut(17, 38, 'P'); inPut(19, 38, 'P');
+  inRect(32, 33, 34, 34, 'B'); inPut(33, 35, 'P'); inPut(34, 36, 'P');
+  for (const lc of [17, 22, 27, 32]) {
+    inRect(lc, 40, lc + 2, 40, 'W');
+    inRect(lc + 2, 41, lc + 2, 42, 'W');
+  }
+  inRect(13, 41, 14, 42, 'W');
+  for (const [rc, rr] of [
+    [6, 31], [10, 31], [13, 30], [7, 35], [11, 34], [14, 34], [9, 38], [13, 37], [6, 39],
+    [35, 31], [38, 32], [36, 36], [39, 36], [37, 40],
+  ]) inPut(rc, rr, 'R');
+  inPut(8, 32, 'P'); inPut(9, 33, 'P');
+  inRect(20, 31, 21, 32, 'B'); inPut(20, 31, 'W');
+  inRect(27, 30, 28, 31, 'W'); inRect(27, 32, 29, 32, 'B');
+
+  // PART C: OUTER 9-TILE EXPANSION RING (63x63) — DENSE ANTI-SNIPER BLOCKS & MODEST BUSHES!
+  const topBlocks = [
+    [3, 2, 5, 3], [10, 4, 12, 5], [16, 2, 18, 3], [23, 5, 25, 6],
+    [29, 2, 32, 3], [36, 5, 38, 6], [42, 2, 44, 3], [49, 4, 51, 5], [56, 2, 58, 3],
+  ];
+  for (const [c0, r0, c1, r1] of topBlocks) rect(c0, r0, c1, r1, 'W');
+  for (const [bc, br] of [[7, 2], [14, 5], [20, 2], [34, 2], [46, 5], [53, 2]]) rect(bc, br, bc + 1, br + 1, 'B');
+  for (const [cc, cr] of [[8, 6], [27, 4], [40, 6], [52, 6]]) put(cc, cr, 'C');
+  for (const [pc, pr] of [[6, 5], [21, 5], [41, 5], [55, 5]]) put(pc, pr, 'P');
+
+  const botBlocks = [
+    [4, 56, 6, 58], [11, 59, 13, 60], [17, 55, 19, 57], [24, 58, 26, 60],
+    [30, 55, 33, 56], [37, 58, 39, 60], [43, 55, 45, 57], [50, 58, 52, 60], [56, 56, 58, 58],
+  ];
+  for (const [c0, r0, c1, r1] of botBlocks) rect(c0, r0, c1, r1, 'W');
+  for (const [bc, br] of [[8, 56], [15, 59], [28, 58], [41, 58], [47, 55], [54, 59]]) rect(bc, br, bc + 1, br + 1, 'B');
+  for (const [rc, rr] of [[10, 55], [21, 59], [35, 55], [48, 59], [59, 55]]) put(rc, rr, 'R');
+  for (const [pc, pr] of [[7, 59], [22, 56], [40, 56], [55, 59]]) put(pc, pr, 'P');
+
+  const leftBlocks = [
+    [2, 10, 4, 12], [6, 15, 7, 17], [2, 20, 4, 22], [5, 25, 7, 27],
+    [2, 30, 4, 32], [6, 35, 7, 37], [2, 40, 4, 42], [5, 45, 7, 47], [2, 50, 4, 52],
+  ];
+  for (const [c0, r0, c1, r1] of leftBlocks) rect(c0, r0, c1, r1, 'W');
+  for (const [bc, br] of [[5, 11], [2, 16], [5, 21], [2, 26], [5, 31], [2, 36], [5, 41], [2, 46], [5, 51]]) rect(bc, br, bc + 1, br + 1, 'B');
+  for (const [pc, pr] of [[3, 14], [3, 28], [3, 44]]) put(pc, pr, 'P');
+
+  const rightBlocks = [
+    [58, 10, 60, 12], [55, 15, 56, 17], [58, 20, 60, 22], [55, 25, 57, 27],
+    [58, 30, 60, 32], [55, 35, 56, 37], [58, 40, 60, 42], [55, 45, 57, 47], [58, 50, 60, 52],
+  ];
+  for (const [c0, r0, c1, r1] of rightBlocks) rect(c0, r0, c1, r1, 'W');
+  for (const [bc, br] of [[55, 11], [59, 16], [55, 21], [59, 26], [55, 31], [59, 36], [55, 41], [59, 46], [55, 51]]) rect(bc, br, bc + 1, br + 1, 'B');
+  for (const [pc, pr] of [[59, 14], [59, 28], [59, 44]]) put(pc, pr, 'P');
+
+  for (const [c0, r0, c1, r1] of [
+    [9, 9, 10, 10], [52, 9, 53, 10], [9, 52, 10, 53], [52, 52, 53, 53],
+    [12, 19, 13, 20], [50, 19, 51, 20], [12, 42, 13, 43], [50, 42, 51, 43],
+    // Fill Gap 1 (right flank vertical corridor c=49..54, r=17..43)
+    [50, 22, 52, 23], [52, 28, 53, 30], [49, 34, 51, 35], [52, 39, 53, 41],
+    // Fill Gap 2 (lower-left open sector c=10..21, r=41..51)
+    [11, 44, 13, 45], [15, 48, 16, 49], [19, 47, 21, 48], [11, 48, 12, 49],
+    // Fill Gap 3 (upper-left open sector c=8..16, r=11..21)
+    [10, 13, 12, 14], [13, 17, 14, 18], [9, 18, 10, 20],
+  ]) rect(c0, r0, c1, r1, 'W');
+
+  // Compact 2x2 bush pockets in the 3 filled gaps (modest, not overgrown)
+  for (const [bc, br] of [
+    [50, 25], [50, 37],
+    [13, 46],
+    [11, 16],
+  ]) rect(bc, br, bc + 1, br + 1, 'B');
+
+  // +30% extra Power Box spots (35 -> 47 total) distributed across outer & newly filled sectors!
+  for (const [pc, pr] of [
+    [11, 12], [14, 20], [51, 29], [50, 41],
+    [14, 42], [18, 50], [31, 11], [31, 51],
+    [15, 55], [47, 55], [15, 7], [47, 7],
+  ]) put(pc, pr, 'P');
+
+  // PART D: 10 WELL-SPACED SPAWNS SPREAD ACROSS THE 63x63 ARENA (guaranteed 3x3 clearings!)
+  const exactSpawns = [
+    [16, 6], [46, 6],
+    [6, 19], [56, 19],
+    [6, 33], [56, 33],
+    [6, 47], [56, 47],
+    [20, 56], [42, 56],
+  ];
+  for (const [sc, sr] of exactSpawns) {
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const rr = sr + dr, cc = sc + dc;
+        if (rr >= 1 && rr < N - 1 && cc >= 1 && cc < N - 1) {
+          if (grid[rr][cc] !== 'B') grid[rr][cc] = '.';
+        }
+      }
+    }
+    put(sc, sr, 'S');
+  }
+
+  return grid.map((row) => row.join(''));
+}
+
+export const SD_MAP3_GRID = buildFeastRingGrid();
+
 export const SD_MAPS = {
   map1: { id: 'map1', name: 'Кислотные озёра', grid: SD_GRID, theme: 'desert' },
   map2: { id: 'map2', name: 'Тысяча озёр', grid: SD_MAP2_GRID, theme: 'mortuary' },
+  map3: { id: 'map3', name: 'Роковое кольцо', grid: SD_MAP3_GRID, theme: 'arcade' },
 };
 
 export const sdTileToWorld = (col, row) => ({
@@ -1881,16 +2088,17 @@ export function createShowdownMode(o) {
       bushBoundaryMesh.visible = false;
       root.add(bushBoundaryMesh);
     }
+    const isArcade = SD_MAPS[activeMapId]?.theme === 'arcade';
     const isMort = (SD_MAPS[activeMapId]?.theme === 'mortuary');
     const perimRes = buildBushPerimeterBorderGeometry(aliveBushes, 0.34);
     if (perimRes?.lineGeo) {
-      const pMat = new THREE.LineBasicMaterial({ color: isMort ? 0x5ee8ff : 0xfcd34d, transparent: true, opacity: 0.55 });
+      const pMat = new THREE.LineBasicMaterial({ color: isArcade ? 0x4ade80 : isMort ? 0x5ee8ff : 0xfcd34d, transparent: true, opacity: 0.55 });
       bushPerimeterMesh = new THREE.LineSegments(perimRes.lineGeo, pMat);
       bushPerimeterMesh.raycast = () => {};
       bushPerimeterMesh.visible = false;
       root.add(bushPerimeterMesh);
     }
-    if (bushEdgeStalksMesh) updateBushEdgeStalksMesh(bushEdgeStalksMesh, aliveBushes, isMort ? { hueBase: 0.535, sat: 0.86, lightBase: 0.48 } : { hueBase: 0.11, sat: 0.84, lightBase: 0.48 });
+    if (bushEdgeStalksMesh) updateBushEdgeStalksMesh(bushEdgeStalksMesh, aliveBushes, isArcade ? { hueBase: 0.355, sat: 0.82, lightBase: 0.45 } : isMort ? { hueBase: 0.535, sat: 0.86, lightBase: 0.48 } : { hueBase: 0.11, sat: 0.84, lightBase: 0.48 });
   }
 
   function setBushCut(b, cut, skipRebuild = false) {
@@ -1932,8 +2140,9 @@ export function createShowdownMode(o) {
     if (b.hp <= 0) {
       setBushCut(b, true);
       const p = fxPos || new THREE.Vector3(b.cx, 0.7, b.cz);
+      const isArcade = SD_MAPS[activeMapId]?.theme === 'arcade';
       const isMort = SD_MAPS[activeMapId]?.theme === 'mortuary';
-      o.fx?.shatterBush?.(p, isMort ? 0x22c8f5 : 0xe59d24, 13);
+      o.fx?.shatterBush?.(p, isArcade ? 0x22c55e : isMort ? 0x22c8f5 : 0xe59d24, 13);
       o.fx?.sparks?.(p, null, 'heal', 9, 3.6);
       o.sound?.('hit', p, 0.42);
       return true;
@@ -1995,8 +2204,9 @@ export function createShowdownMode(o) {
     builtMapId = resolvedId;
     const mapCfg = SD_MAPS[resolvedId];
     const gridData = mapCfg.grid;
-    const isMort = mapCfg.theme === 'mortuary';
-    for (const l of cameraBushLayers) l.mat.color.setHex(isMort ? 0x093b56 : 0x6b470c);
+    const isArcade = mapCfg.theme === 'arcade';
+    const isMort = mapCfg.theme === 'mortuary' || isArcade;
+    for (const l of cameraBushLayers) l.mat.color.setHex(isArcade ? 0x0c4a1e : isMort ? 0x093b56 : 0x6b470c);
 
     // 1. Rich, realistic procedural PBR textures (diffuse + bump maps) tailored to active map theme!
     const floorTex = isMort ? createMortuaryFloorTextures() : createShowdownFloorTextures();
@@ -2007,45 +2217,45 @@ export function createShowdownMode(o) {
     const barrelTex = isMort ? createCrimsonStumpTextures() : createWoodBarrelTextures();
     const stumpTopTex = isMort ? createStumpRingTopTexture() : null;
     const cactusTex = isMort ? null : createCactusTextures();
-    const lakeTex = isMort ? createEmeraldLakeTextures() : createAcidLakeTextures();
+    const lakeTex = (isMort && !isArcade) ? createEmeraldLakeTextures() : createAcidLakeTextures();
     waterMapTex = lakeTex.map;
     waterBumpTex = lakeTex.bumpMap;
     if (!poisonWallTex) poisonWallTex = createToxicSmokeWallTexture();
 
     const floorMat = new THREE.MeshStandardMaterial({
       map: floorTex.map, bumpMap: floorTex.bumpMap, bumpScale: 0.14,
-      color: isMort ? 0xeadcf7 : 0xf7dfc4, roughness: 0.90, metalness: 0.02,
+      color: isArcade ? 0x7674d6 : isMort ? 0xeadcf7 : 0xf7dfc4, roughness: 0.90, metalness: 0.02,
     });
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex.map, bumpMap: wallTex.bumpMap, bumpScale: 0.10,
-      color: 0xffffff, roughness: isMort ? 0.76 : 0.80, metalness: isMort ? 0.06 : 0.02,
+      color: isArcade ? 0xff70cc : 0xffffff, roughness: isMort ? 0.76 : 0.80, metalness: isMort ? 0.06 : 0.02,
     });
     const wallCapMat = new THREE.MeshStandardMaterial({
       map: capTex.map, bumpMap: capTex.bumpMap, bumpScale: 0.07,
-      color: 0xffffff, roughness: 0.72, metalness: isMort ? 0.06 : 0.02,
+      color: isArcade ? 0xffa6e2 : 0xffffff, roughness: 0.72, metalness: isMort ? 0.06 : 0.02,
     });
     const plinthMat = new THREE.MeshStandardMaterial({
       map: cliffTex.map, bumpMap: cliffTex.bumpMap, bumpScale: 0.12,
-      color: isMort ? 0x565285 : 0xc97b52, roughness: 0.88,
+      color: isArcade ? 0xd94da8 : isMort ? 0x565285 : 0xc97b52, roughness: 0.88,
     });
     const waterMat = new THREE.MeshStandardMaterial({
       map: lakeTex.map, bumpMap: lakeTex.bumpMap, bumpScale: 0.09,
-      color: isMort ? 0x2ce888 : 0x5bd4ff,
-      emissive: isMort ? 0x076b3a : 0x0a5e8f,
+      color: isArcade ? 0x38bdf8 : isMort ? 0x2ce888 : 0x5bd4ff,
+      emissive: isArcade ? 0x0284c7 : isMort ? 0x076b3a : 0x0a5e8f,
       emissiveIntensity: isMort ? 0.44 : 0.36,
       roughness: 0.14, metalness: 0.22,
     });
     const shoreMat = new THREE.MeshStandardMaterial({
       map: capTex.map, bumpMap: capTex.bumpMap, bumpScale: 0.10,
-      color: isMort ? 0x263244 : 0xc28658, roughness: 0.82,
+      color: isArcade ? 0x3b3878 : isMort ? 0x263244 : 0xc28658, roughness: 0.82,
     });
     const crateMat = new THREE.MeshStandardMaterial({
       map: crateTex.map, bumpMap: crateTex.bumpMap, bumpScale: 0.18,
-      color: isMort ? 0xebeeff : 0xfbe6cc, roughness: 0.78, metalness: isMort ? 0.16 : 0.08,
+      color: isArcade ? 0xd8b4fe : isMort ? 0xebeeff : 0xfbe6cc, roughness: 0.78, metalness: isMort ? 0.16 : 0.08,
     });
     const barrelMat = new THREE.MeshStandardMaterial({
       map: barrelTex.map, bumpMap: barrelTex.bumpMap, bumpScale: 0.18,
-      color: isMort ? 0xffdfea : 0xf2dac0, roughness: 0.78, metalness: isMort ? 0.04 : 0.14,
+      color: isArcade ? 0xff7cc2 : isMort ? 0xffdfea : 0xf2dac0, roughness: 0.78, metalness: isMort ? 0.04 : 0.14,
     });
     const stumpTopMat = isMort
       ? new THREE.MeshStandardMaterial({ map: stumpTopTex?.map || null, bumpMap: stumpTopTex?.bumpMap || null, bumpScale: 0.08, color: 0xf7e6d4, roughness: 0.84 })
@@ -2544,15 +2754,15 @@ export function createShowdownMode(o) {
       const QUAD_SIZE = SD_TILE * 0.5;
       const scaleRatio = (SD_TILE / 3.0) * 0.5;
       const SD_BUSH_H_MUL = 1.15;
-      const bushHue = isMort ? 0.535 : 0.11;
-      const bushSat = isMort ? 0.86 : 0.84;
+      const bushHue = isArcade ? 0.355 : isMort ? 0.535 : 0.11;
+      const bushSat = isArcade ? 0.82 : isMort ? 0.86 : 0.84;
       const bushCoreGeo = new THREE.BoxGeometry(SD_TILE * 0.46, 1.88 * SD_BUSH_H_MUL, SD_TILE * 0.46);
       const moundGeo = buildOrganicBushMoundGeometry();
       const sheafGeo = buildTuftSheafGeometry();
       bushMoundMat = createStalkFieldMaterial({ isMound: true });
       stalkFieldMat = createStalkFieldMaterial({ isMound: false });
-      cutStumpMat = new THREE.MeshStandardMaterial({ color: isMort ? 0x0b3954 : 0x6b470c, roughness: 0.92 });
-      cutStemMat = new THREE.MeshStandardMaterial({ color: isMort ? 0x1680b0 : 0xb57c16, roughness: 0.85 });
+      cutStumpMat = new THREE.MeshStandardMaterial({ color: isArcade ? 0x0d4a1e : isMort ? 0x0b3954 : 0x6b470c, roughness: 0.92 });
+      cutStemMat = new THREE.MeshStandardMaterial({ color: isArcade ? 0x16803c : isMort ? 0x1680b0 : 0xb57c16, roughness: 0.85 });
 
       bushCoreMesh = new THREE.InstancedMesh(bushCoreGeo, bushMoundMat, bushTemp.length);
       bushCoreMesh.raycast = () => {};
@@ -2634,9 +2844,11 @@ export function createShowdownMode(o) {
       bushEdgeStalksMesh = edgeRes?.mesh || null;
       if (bushEdgeStalksMesh) { bushEdgeStalksMesh.scale.y = SD_BUSH_H_MUL; bushEdgeStalksMesh.visible = false; root.add(bushEdgeStalksMesh); }
       bushWallMat = createBushBoundaryWallMaterial(
-        isMort
-          ? { bottomCol: 0x052033, midCol: 0x0b4b6e, topCol: 0x1688b8, maxH: 2.55 * SD_BUSH_H_MUL, fogColor: 0x1b3538, fogNear: 84, fogFar: 260 }
-          : { bottomCol: 0x3b2505, midCol: 0x6b450b, topCol: 0x9c6812, maxH: 2.55 * SD_BUSH_H_MUL, fogColor: 0xf2bd80, fogNear: 90, fogFar: 280 },
+        isArcade
+          ? { bottomCol: 0x083516, midCol: 0x146e2e, topCol: 0x22b84a, maxH: 2.55 * SD_BUSH_H_MUL, fogColor: 0x262056, fogNear: 84, fogFar: 260 }
+          : isMort
+            ? { bottomCol: 0x052033, midCol: 0x0b4b6e, topCol: 0x1688b8, maxH: 2.55 * SD_BUSH_H_MUL, fogColor: 0x1b3538, fogNear: 84, fogFar: 260 }
+            : { bottomCol: 0x3b2505, midCol: 0x6b450b, topCol: 0x9c6812, maxH: 2.55 * SD_BUSH_H_MUL, fogColor: 0xf2bd80, fogNear: 90, fogFar: 280 },
       );
       rebuildBushBoundary();
     }
@@ -3172,8 +3384,9 @@ export function createShowdownMode(o) {
     let destroyed = 0;
     let dirtyWall = false, dirtyCrate = false, dirtyBarrel = false, dirtyCactus = false;
 
+    const isArcade = SD_MAPS[activeMapId]?.theme === 'arcade';
     const isMort = SD_MAPS[activeMapId]?.theme === 'mortuary';
-    const subColHex = isMort ? 0x7278a8 : 0xb87648;
+    const subColHex = isArcade ? 0xff70cc : isMort ? 0x7278a8 : 0xb87648;
     let shatterBurstCount = 0;
     const MAX_SHATTER_BURSTS = 3;
 

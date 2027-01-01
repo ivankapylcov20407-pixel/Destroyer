@@ -5236,9 +5236,11 @@ function enterBrawlArena(targetMode, mpRoster = null) {
     scene.background = new THREE.Color(0x162244);
     scene.fog = new THREE.Fog(0x1a284e, 60, 205);
   } else if (isShowdown) {
-    const isMortSd = selectedSdMap === 'map2';
-    scene.background = new THREE.Color(isMortSd ? 0x1b3337 : 0xf2be82);
-    scene.fog = new THREE.Fog(isMortSd ? 0x1b3538 : 0xf0ba7a, isMortSd ? 84 : 90, isMortSd ? 260 : 290);
+    const sdTheme = SD_MAPS[selectedSdMap]?.theme || 'desert';
+    const isMortSd = sdTheme === 'mortuary';
+    const isArcSd = sdTheme === 'arcade';
+    scene.background = new THREE.Color(isArcSd ? 0x221d4d : isMortSd ? 0x1b3337 : 0xf2be82);
+    scene.fog = new THREE.Fog(isArcSd ? 0x262056 : isMortSd ? 0x1b3538 : 0xf0ba7a, isArcSd || isMortSd ? 84 : 90, isArcSd || isMortSd ? 260 : 290);
   } else if (isBall) {
     scene.background = new THREE.Color(0x7ac4ff);
     scene.fog = new THREE.Fog(0x98d4ff, 75, 225);
@@ -8197,13 +8199,14 @@ function renderModeMapPreview(customCv = null, customTitle = null, modeOv = null
   } else if (selectedMode === 'showdown') {
     const sdCfg = SD_MAPS[selectedSdMap] || SD_MAPS.map1;
     const isMort = sdCfg.theme === 'mortuary';
+    const isArcade = sdCfg.theme === 'arcade';
     const sdGrid = sdCfg.grid || SD_GRID;
     if (titleEl) titleEl.textContent = `СТОЛКНОВЕНИЕ · ${sdCfg.name.toUpperCase()}`;
     const side = Math.min(W, H);
     const ox = (W - side) / 2, oy = (H - side) / 2;
     const cell = side / SD_SIZE;
-    ctx.fillStyle = isMort ? '#1b132b' : '#2e1b0f'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = isMort ? '#483558' : '#e09d6b'; ctx.fillRect(ox, oy, side, side);
+    ctx.fillStyle = isArcade ? '#1d1b4a' : isMort ? '#1b132b' : '#2e1b0f'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = isArcade ? '#3e3d84' : isMort ? '#483558' : '#e09d6b'; ctx.fillRect(ox, oy, side, side);
     for (let r = 0; r < SD_SIZE; r++) {
       const row = sdGrid[r];
       for (let c = 0; c < SD_SIZE; c++) {
@@ -8214,16 +8217,22 @@ function renderModeMapPreview(customCv = null, customTitle = null, modeOv = null
           ctx.beginPath(); ctx.arc(ox + (c + 0.5) * cell, oy + (r + 0.5) * cell, Math.max(2.2, cell * 0.75), 0, Math.PI * 2); ctx.fill();
           continue;
         }
-        ctx.fillStyle = isMort
-          ? (t === 'B' ? '#19b5e6' :
-             t === 'A' ? '#10b464' :
+        ctx.fillStyle = isArcade
+          ? (t === 'B' ? '#22c55e' :
+             t === 'A' ? '#29b6f6' :
              t === 'P' ? '#fde047' :
-             t === 'R' ? '#b63b66' :
-             t === 'K' ? '#a3e635' : '#7076a8')
-          : (t === 'B' ? '#eab308' :
-             t === 'A' ? '#1ea8f5' :
-             t === 'P' ? '#fde047' :
-             t === 'K' ? '#22c55e' : '#a8512f');
+             t === 'R' ? '#f472b6' :
+             t === 'K' ? '#c084fc' : '#ff6ec7')
+          : isMort
+            ? (t === 'B' ? '#19b5e6' :
+               t === 'A' ? '#10b464' :
+               t === 'P' ? '#fde047' :
+               t === 'R' ? '#b63b66' :
+               t === 'K' ? '#a3e635' : '#7076a8')
+            : (t === 'B' ? '#eab308' :
+               t === 'A' ? '#1ea8f5' :
+               t === 'P' ? '#fde047' :
+               t === 'K' ? '#22c55e' : '#a8512f');
         ctx.fillRect(ox + c * cell, oy + r * cell, cell + 0.3, cell + 0.3);
       }
     }
@@ -10614,6 +10623,31 @@ function hurtBot(b, dmg, dir, from, dot = false, attackerUid = null, attackerTea
     botDmgLedger.delete(b);
   }
   recordKillAndAssists({ killerUid: effAttUid, killerTeam: effAttTeam, victimUid: `bot_${b.index}`, victimTeam: b.team || 'red', assistUids });
+  // Always show bot-vs-bot (and poison-vs-bot) eliminations in the top-left killfeed!
+  if (effAttUid === 'poison' || (typeof effAttUid === 'string' && effAttUid.startsWith('bot_'))) {
+    const victimName = b.heroBot ? (HEROES[b.heroBot]?.name || 'БОТ') : 'БОТ';
+    let killerName = 'БОТ';
+    let weaponLabel = 'ОГНЕСТРЕЛ';
+    if (effAttUid === 'poison') {
+      killerName = 'ЯД';
+      weaponLabel = 'ЯД';
+    } else {
+      const kIdx = Number(effAttUid.slice(4));
+      const kb = Number.isInteger(kIdx) ? bots[kIdx] : null;
+      if (kb?.heroBot) {
+        killerName = HEROES[kb.heroBot]?.name || 'БОТ';
+        weaponLabel = kb.heroBot === 'bibi' ? 'БИТА' : (HEROES[kb.heroBot]?.weapons?.[0]?.name?.toUpperCase?.() || 'ОГНЕСТРЕЛ');
+      }
+    }
+    pushKillEvent({
+      killer: killerName,
+      killerTeam: effAttTeam === 'poison' ? 'red' : effAttTeam,
+      victim: victimName,
+      victimTeam: b.team || 'red',
+      weapon: weaponLabel,
+      mods: {},
+    });
+  }
   if (gameMode === 'gemgrab') gemGrab.onBotDied(b);
   kuferAgent.registerCorpse(b.g.position, b.team || 'red');
   killBot(b, dir);
@@ -11804,6 +11838,7 @@ const MP_MODE_MAPS = {
   showdown: [
     { id: 'map1', name: SD_MAPS.map1?.name || 'Кислотные озёра' },
     { id: 'map2', name: SD_MAPS.map2?.name || 'Тысяча озёр' },
+    { id: 'map3', name: SD_MAPS.map3?.name || 'Роковое кольцо' },
   ],
   destraball: [
     { id: 'map1', name: DESTRABALL_MAPS.map1?.name || 'Стадион' },
@@ -14090,10 +14125,11 @@ function update(dt) {
           b.path = findPath(p, goal, colliders);
           b.repath = go?.urgent ? 0.32 : 0.60;
         } else if (gameMode === 'showdown') {
+          const sdSafeLimit = Math.min(SD_HALF - 1.6, Math.max(3.5, showdownMode.getSafeHalf() - 3.6));
           if (b.soundHunt && b.chaseGoal) {
             const goal = {
-              x: THREE.MathUtils.clamp(b.chaseGoal.x, -(SD_HALF - 1.6), SD_HALF - 1.6),
-              z: THREE.MathUtils.clamp(b.chaseGoal.z, -(SD_HALF - 1.6), SD_HALF - 1.6),
+              x: THREE.MathUtils.clamp(b.chaseGoal.x, -sdSafeLimit, sdSafeLimit),
+              z: THREE.MathUtils.clamp(b.chaseGoal.z, -sdSafeLimit, sdSafeLimit),
             };
             b.path = findPath(p, goal, colliders);
             b.repath = 0.42;
@@ -14101,7 +14137,7 @@ function update(dt) {
             sdPathBudget--;
             const sdObj = showdownMode.getBotObjective(b, sdEnemiesForBot || []);
             const goal = sdObj
-              ? { x: THREE.MathUtils.clamp(sdObj.x, -(SD_HALF - 1.6), SD_HALF - 1.6), z: THREE.MathUtils.clamp(sdObj.z, -(SD_HALF - 1.6), SD_HALF - 1.6) }
+              ? { x: THREE.MathUtils.clamp(sdObj.x, -sdSafeLimit, sdSafeLimit), z: THREE.MathUtils.clamp(sdObj.z, -sdSafeLimit, sdSafeLimit) }
               : { x: 0, z: 7.5 };
             b.path = findPath(p, goal, colliders);
             b.repath = (sdObj?.urgent ? 0.38 : sdObj?.kind === 'bush_patrol' ? 0.55 : sdObj?.kind === 'camp' ? 1.25 : 0.72) + (b.index % 4) * 0.05;
@@ -14418,6 +14454,60 @@ function update(dt) {
         }
       } else {
         b._progT = 0;
+      }
+
+      // Active Poison & Fire Hazard Avoidance: bots immediately flee Showdown/Volley poison clouds
+      // AND Brock / Barley / Volt fire puddles instead of standing in them!
+      {
+        let hazX = 0, hazZ = 0;
+        let inHazard = false;
+        if (gameMode === 'showdown') {
+          const safeLim = Math.max(2.0, showdownMode.getSafeHalf() - 3.2);
+          if (Math.abs(p.x) > safeLim || Math.abs(p.z) > safeLim) {
+            inHazard = true;
+            if (Math.abs(p.x) > safeLim) hazX += -Math.sign(p.x) * (Math.abs(p.x) - safeLim + 2.5);
+            if (Math.abs(p.z) > safeLim) hazZ += -Math.sign(p.z) * (Math.abs(p.z) - safeLim + 2.5);
+          }
+        } else if (gameMode === 'volley' && volleyMode.isInPoisonGas(p)) {
+          inHazard = true;
+          hazX += -p.x;
+          hazZ += (bTeam === 'blue' ? -10 : 10) - p.z;
+        }
+        const brockFires = brockAgent?.getFireZones?.() || [];
+        const molotovFires = brawlAgents?.getFireZones?.() || [];
+        for (let fi = 0; fi < brockFires.length + molotovFires.length; fi++) {
+          const fz = fi < brockFires.length ? brockFires[fi] : molotovFires[fi - brockFires.length];
+          if (!fz) continue;
+          // In Showdown FFA every fire puddle hurts bots; in team modes enemy fire hurts bots
+          if (gameMode !== 'showdown' && fz.team === bTeam) continue;
+          const fdx = p.x - fz.x, fdz = p.z - fz.z;
+          const fd = Math.hypot(fdx, fdz);
+          const avoidR = (fz.r || 2.0) + 1.25;
+          if (fd < avoidR) {
+            inHazard = true;
+            const nx = fd > 0.05 ? fdx / fd : Math.sin(b.index * 1.7 + aiClock);
+            const nz = fd > 0.05 ? fdz / fd : Math.cos(b.index * 1.7 + aiClock);
+            const w = (avoidR - fd + 1.5);
+            hazX += nx * w;
+            hazZ += nz * w;
+          }
+        }
+        if (inHazard) {
+          const hl = Math.hypot(hazX, hazZ) || 1;
+          const fleeStep = Math.max(5.6, (b.speed || 5.0) * 1.18) * movementDt;
+          const fmx = (hazX / hl) * fleeStep;
+          const fmz = (hazZ / hl) * fleeStep;
+          const movedHaz = moveBotWithCollision(b, fmx, fmz);
+          if (movedHaz < fleeStep * 0.25) {
+            // Wall blocking direct escape -> slide along the clearest perpendicular direction
+            const perpYaw = pickClearYaw(b, Math.atan2(hazX, hazZ) + Math.PI * 0.45 * (b.index % 2 ? 1 : -1), 2.0);
+            moveBotWithCollision(b, Math.sin(perpYaw) * fleeStep, Math.cos(perpYaw) * fleeStep);
+          }
+          if (!engaged) turnBot(b, Math.atan2(hazX, hazZ), dt * 4.5);
+          b.holdWait = 0;
+          b.path = [];
+          b.repath = Math.min(b.repath || 0, 0.22);
+        }
       }
 
       // Soft anti-clumping separation between Hero Bots so Barley, 6luX4, and Nova NEVER stand in the same pixel!
